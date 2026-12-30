@@ -441,6 +441,15 @@ See [`example/README.md`](example/README.md) for a tour of each tab.
 
 ---
 
+## Enterprise Support, Custom Integrations & Consulting
+
+Need custom Form.io enterprise components, ERP / HR / ZATCA e-invoicing workflows, sponsored feature development, or Flutter architecture consulting?
+
+* **Official Portfolio & Direct Contact**: [najiezzeldien.github.io/naji_portfolio](https://najiezzeldien.github.io/naji_portfolio/)
+* **Author GitHub & Sponsorship**: [@najiezzeldien](https://github.com/najiezzeldien)
+
+---
+
 ## Contributing
 
 Community contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before submitting a Pull Request to [`github.com/najiezzeldien/formio_kit`](https://github.com/najiezzeldien/formio_kit).

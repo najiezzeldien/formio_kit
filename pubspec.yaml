@@ -6,6 +6,8 @@ version: 1.2.0
 homepage: https://github.com/najiezzeldien/formio_kit
 repository: https://github.com/najiezzeldien/formio_kit
 issue_tracker: https://github.com/najiezzeldien/formio_kit/issues
+funding:
+  - https://najiezzeldien.github.io/naji_portfolio/
 
 topics:
   - form
