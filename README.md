@@ -4,6 +4,7 @@
 [![CI](https://github.com/najiezzeldien/formio_kit/actions/workflows/ci.yml/badge.svg)](https://github.com/najiezzeldien/formio_kit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-teal.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Web%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-blue)](https://pub.dev/packages/formio_kit)
+[![Live Studio](https://img.shields.io/badge/Live%20Studio-WebAssembly-0284c7?logo=flutter)](https://najiezzeldien.github.io/formio_kit/)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%99%A5%20najiezzeldien-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/najiezzeldien)
 
 High-performance, design-system-agnostic **Form.io** dynamic form renderer, multi-step wizard engine, pure-Dart **JSONLogic** & expression evaluator, and zero-latency submission viewer for Flutter.
@@ -431,7 +432,11 @@ final envelope = controller.toFormioSubmission(
 
 ## Running the Interactive Studio Example
 
-An interactive bilingual (`AR` RTL / `EN` LTR) studio app is included under [`example/`](example/). It covers the enterprise form, multi-step wizard, custom component registry, and the read-only viewer with a live JSON playground:
+Try the live **Flutter WebAssembly (`--wasm`)** studio directly in your browser without installing anything:
+
+* **Live Interactive Demo**: [najiezzeldien.github.io/formio_kit](https://najiezzeldien.github.io/formio_kit/)
+
+Or run the bilingual (`AR` RTL / `EN` LTR) studio locally from [`example/`](example/) — covering the enterprise form, multi-step wizard, custom component registry, and read-only viewer with a live JSON playground:
 
 ```sh
 cd example
@@ -441,6 +446,14 @@ flutter run
 See [`example/README.md`](example/README.md) for a tour of each tab.
 
 ---
+
+## Sponsors
+
+<p align="center">
+  <a href="https://github.com/sponsors/najiezzeldien">
+    <img src="https://raw.githubusercontent.com/najiezzeldien/sponsors/main/sponsors.svg" alt="Sponsor Naji Ezzeldien on GitHub Sponsors" />
+  </a>
+</p>
 
 ## Enterprise Support, Custom Integrations & Consulting
 
