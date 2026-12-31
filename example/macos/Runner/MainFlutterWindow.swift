@@ -5,6 +5,7 @@ class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
+    self.title = "formio_kit Studio"
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 

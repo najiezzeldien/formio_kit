@@ -12,8 +12,15 @@ class FormioDecimal implements Comparable<FormioDecimal> {
   const FormioDecimal._(this._unscaled, this._scale);
 
   /// Creates an exact decimal from an integer [value].
-  factory FormioDecimal.fromInt(int value) =>
-      FormioDecimal._(BigInt.from(value), 0);
+  ///
+  /// Throws an [ArgumentError] on JavaScript runtimes when [value] is
+  /// non-finite (`Infinity` or `NaN`).
+  factory FormioDecimal.fromInt(int value) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(value, 'value', 'Value must be finite.');
+    }
+    return FormioDecimal._(BigInt.from(value), 0);
+  }
 
   /// Creates a decimal from [unscaled] minor units and a non-negative [scale].
   factory FormioDecimal.fromMinorUnits(BigInt unscaled, {int scale = 2}) {
@@ -95,10 +102,10 @@ class FormioDecimal implements Comparable<FormioDecimal> {
   static FormioDecimal? tryParse(Object? input) {
     if (input == null) return null;
     if (input is FormioDecimal) return input;
-    if (input is int) return FormioDecimal.fromInt(input);
     if (input is BigInt) return FormioDecimal._(input, 0);
-    if (input is double) {
-      if (input.isNaN || input.isInfinite) return null;
+    if (input is num) {
+      if (!input.isFinite) return null;
+      if (input is int) return FormioDecimal.fromInt(input);
       return tryParse(input.toString());
     }
 

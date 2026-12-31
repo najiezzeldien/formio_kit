@@ -2,6 +2,15 @@
 
 All notable changes to `formio_kit` are documented in this file.
 
+## 1.2.1
+
+### Multi-platform runtime hardening, memory lifecycle & default English boot
+
+* **Web JavaScript non-finite `num` safety (`FormioDecimal`, `FormioComponentSchema`, `FormioValidationRules`):** guarded `FormioDecimal.tryParse`, `FormioDecimal.fromInt`, component integer attributes (`decimalLimit`, `rows`, `maxLength`), and validation integer bounds against `Infinity`, `-Infinity`, and `NaN` on JavaScript runtimes (`dart2js` / `DDC`, where `(double.infinity as Object) is int` evaluates to `true`), preventing `BigInt.from(Infinity)` runtime crashes when calculated expressions divide by zero.
+* **Tab-state retirement & post-`dispose()` zero-allocation guards (`FormioController`):** retired unused `tabs` index notifiers post-frame across `updateSchema` transitions when no active listeners remain, and returned allocation-free immutable `ValueListenable` fallbacks if widgets read `fieldListenable`, `nodeListenable`, or `tabIndexListenable` during route teardown after `controller.dispose()`.
+* **Live anchored dropdown geometry refresh (`FormioChoiceComponent`):** re-measured trigger width and available viewport height dynamically when rebuilding open `OverlayPortal` anchored select menus so desktop/Web window resizing and mobile/tablet rotation stay aligned without closing the menu.
+* **Strict English (`en` LTR) default boot & 6-platform Studio polish:** enforced English (`Locale('en')`) as the strict default boot locale across `FormioShowcaseApp` (including on Arabic-configured host operating systems), enabled responsive `viewport-fit=cover` and an accessible light/dark WebAssembly boot loader in `example/web/index.html`, added Apple App Store `PrivacyInfo.xcprivacy` and `CFBundleDevelopmentRegion = en` on iOS, enabled `resizeableActivity="true"` and `shortEdges` display-cutout support for Android 12L–16 foldables, unified native window titles across macOS and Windows, and resolved relative documentation links for zero-warning `dart doc --validate-links` validation.
+
 ## 1.2.0
 
 ### Universal backend & REST API submission engine

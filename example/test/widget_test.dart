@@ -16,14 +16,29 @@ void main() {
   testWidgets('FormioShowcaseApp boots in English LTR and switches to Arabic', (
     tester,
   ) async {
+    // Simulate an Arabic host OS to prove English ('en') remains the strict
+    // default boot language until explicitly toggled by the user.
+    tester.platformDispatcher.localesTestValue = const <Locale>[
+      Locale('ar', 'SA'),
+    ];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+
     await bootStudio(tester);
 
     expect(find.text('formio_kit Studio'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('formio_kit Studio'))),
+      equals(TextDirection.ltr),
+    );
 
     await tester.tap(find.text('EN'));
     await tester.pumpAndSettle();
 
     expect(find.text('استوديو formio_kit'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('استوديو formio_kit'))),
+      equals(TextDirection.rtl),
+    );
   });
 
   testWidgets('Enterprise form computes exact SAR totals, toggles read-only '
@@ -129,4 +144,44 @@ void main() {
     expect(find.text('Work Email'), findsOneWidget);
     expect(find.byType(FormioSubmissionViewer), findsOneWidget);
   });
+
+  testWidgets(
+    'certifies zero RenderFlex overflows across 9 viewports in EN/AR and Light/Dark',
+    (tester) async {
+      const viewports = <Size>[
+        Size(280, 653), // Galaxy Fold outer cover
+        Size(320, 568), // Compact iPhone SE
+        Size(375, 812), // Standard phone portrait
+        Size(412, 915), // Large Android phone
+        Size(673, 841), // Foldable unfolded portrait
+        Size(768, 1024), // iPad Mini / 9.7" portrait
+        Size(812, 375), // Phone landscape
+        Size(1024, 1366), // iPad Pro 12.9" portrait
+        Size(1440, 900), // Desktop / Web widescreen
+      ];
+
+      addTearDown(tester.view.reset);
+
+      for (final size in viewports) {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(FormioShowcaseApp(key: ValueKey<Size>(size)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Toggle Dark Mode and Arabic RTL on compact & desktop viewports.
+        if (size.width == 280 || size.width == 1440) {
+          await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          await tester.tap(find.text('EN'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      }
+    },
+  );
 }

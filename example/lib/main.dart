@@ -63,9 +63,16 @@ class _FormioShowcaseAppState extends State<FormioShowcaseApp> {
     const seedColor = Color(0xFF0F766E);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      title: 'formio_kit Studio',
       locale: _locale,
       themeMode: _themeMode,
-      supportedLocales: ExampleLocalizations.supportedLocales,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      localeResolutionCallback: (locale, _) {
+        if (locale != null && locale.languageCode.toLowerCase() == 'ar') {
+          return const Locale('ar');
+        }
+        return const Locale('en');
+      },
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         ExampleLocalizations.delegate,
         FormioLocalizationsDelegate.delegate,
@@ -337,9 +344,10 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
     try {
       final parsed = FormioSchema.fromJsonString(_liveJsonController.text);
       setState(() => _customPlaygroundSchema = parsed);
-    } on FormatException {
+    } on Object {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(loc.invalidJsonMessage)));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(loc.invalidJsonMessage)));
     }
   }
 
@@ -985,6 +993,7 @@ class _ViewerPlaygroundStudioTab extends StatelessWidget {
             controller: liveJsonController,
             textDirection: TextDirection.ltr,
             maxLines: 10,
+            onTapOutside: (_) => FocusScope.of(context).unfocus(),
             style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
             decoration: InputDecoration(
               border: OutlineInputBorder(

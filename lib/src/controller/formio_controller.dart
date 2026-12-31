@@ -30,6 +30,29 @@ final class _FieldValueNotifier extends ValueNotifier<FormioFieldState> {
   bool get hasActiveListeners => hasListeners;
 }
 
+/// Internal `ValueNotifier` for `tabs` components exposing listener activity so
+/// stale tab state from previous schemas can be retired cleanly post-frame.
+final class _TabIndexValueNotifier extends ValueNotifier<int> {
+  _TabIndexValueNotifier(super._value);
+
+  bool get hasActiveListeners => hasListeners;
+}
+
+/// Allocation-free immutable `ValueListenable` returned if a widget reads a
+/// listenable during route teardown after `FormioController.dispose`.
+final class _StaticValueListenable<T> implements ValueListenable<T> {
+  const _StaticValueListenable(this.value);
+
+  @override
+  final T value;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
 /// Per-node runtime slot decoupling widget-tree node identity (`GlobalKey`,
 /// `FocusNode`, parent visibility cascade, per-node `disabled`/`errorText`, and
 /// remote select request lifecycle) from shared `submission.data[key]` binding.
@@ -153,13 +176,22 @@ class FormioController extends ChangeNotifier {
       <String, FormioComponentSchema>{};
   final List<_NodeSlot> _reactiveSlots = <_NodeSlot>[];
   final List<_NodeSlot> _dependentRemoteSlots = <_NodeSlot>[];
+  static const _StaticValueListenable<FormioFieldState>
+  _disposedFieldListenable = _StaticValueListenable<FormioFieldState>(
+    FormioFieldState(),
+  );
+  static const _StaticValueListenable<int> _disposedTabListenable =
+      _StaticValueListenable<int>(0);
+
   final Map<String, FocusNode> _fallbackFocusNodes = <String, FocusNode>{};
   final Map<String, GlobalKey> _fallbackAnchorKeys = <String, GlobalKey>{};
-  final Map<String, ValueNotifier<int>> _tabIndexNotifiers =
-      <String, ValueNotifier<int>>{};
+  final Map<String, _TabIndexValueNotifier> _tabIndexNotifiers =
+      <String, _TabIndexValueNotifier>{};
 
   final Set<_FieldValueNotifier> _pendingNotifiersToDispose =
       <_FieldValueNotifier>{};
+  final Set<_TabIndexValueNotifier> _pendingTabNotifiersToDispose =
+      <_TabIndexValueNotifier>{};
   final Set<FocusNode> _pendingFocusNodesToDispose = <FocusNode>{};
   bool _retirementScheduled = false;
 
@@ -229,6 +261,7 @@ class FormioController extends ChangeNotifier {
   ValueListenable<FormioFieldState> nodeListenable(
     FormioComponentSchema component,
   ) {
+    if (_disposed) return _disposedFieldListenable;
     return _ensureSlotForComponent(component).notifier;
   }
 
@@ -238,6 +271,7 @@ class FormioController extends ChangeNotifier {
 
   /// Returns the granular [ValueListenable] for data key [key].
   ValueListenable<FormioFieldState> fieldListenable(String key) {
+    if (_disposed) return _disposedFieldListenable;
     return _fieldNotifiers.putIfAbsent(
       key,
       () => _FieldValueNotifier(const FormioFieldState()),
@@ -495,10 +529,11 @@ class FormioController extends ChangeNotifier {
   /// `type: 'tabs'` layout [tabsComponent], preserving tab selection across
   /// virtualized scrolling and schema localization switches.
   ValueListenable<int> tabIndexListenable(FormioComponentSchema tabsComponent) {
+    if (_disposed) return _disposedTabListenable;
     final slot = _ensureSlotForComponent(tabsComponent);
     return _tabIndexNotifiers.putIfAbsent(
       slot.structuralId,
-      () => ValueNotifier<int>(0),
+      () => _TabIndexValueNotifier(0),
     );
   }
 
@@ -510,7 +545,7 @@ class FormioController extends ChangeNotifier {
     final slot = _ensureSlotForComponent(tabsComponent);
     final notifier = _tabIndexNotifiers.putIfAbsent(
       slot.structuralId,
-      () => ValueNotifier<int>(0),
+      () => _TabIndexValueNotifier(0),
     );
     if (notifier.value != clamped) {
       notifier.value = clamped;
@@ -549,7 +584,7 @@ class FormioController extends ChangeNotifier {
               final slot = _ensureSlotForComponent(node);
               final notifier = _tabIndexNotifiers.putIfAbsent(
                 slot.structuralId,
-                () => ValueNotifier<int>(0),
+                () => _TabIndexValueNotifier(0),
               );
               if (notifier.value != i) {
                 notifier.value = i;
@@ -1796,6 +1831,26 @@ class FormioController extends ChangeNotifier {
         _pendingFocusNodesToDispose.add(oldSlot.focusNode!);
       }
     }
+
+    if (_tabIndexNotifiers.isNotEmpty) {
+      final activeTabStructuralIds = <String>{
+        for (final slot in _slotByNode.values)
+          if (slot.node.type == 'tabs') slot.structuralId,
+      };
+      final staleTabIds = <String>[
+        for (final entry in _tabIndexNotifiers.entries)
+          if (!activeTabStructuralIds.contains(entry.key) &&
+              !entry.value.hasActiveListeners)
+            entry.key,
+      ];
+      for (final staleId in staleTabIds) {
+        final removedTab = _tabIndexNotifiers.remove(staleId);
+        if (removedTab != null) {
+          _pendingTabNotifiersToDispose.add(removedTab);
+        }
+      }
+    }
+
     _scheduleRetiredResourceCleanup();
 
     for (final entry in _slotsByKey.entries) {
@@ -1858,6 +1913,7 @@ class FormioController extends ChangeNotifier {
     if (_disposed ||
         _retirementScheduled ||
         (_pendingNotifiersToDispose.isEmpty &&
+            _pendingTabNotifiersToDispose.isEmpty &&
             _pendingFocusNodesToDispose.isEmpty)) {
       return;
     }
@@ -1881,6 +1937,10 @@ class FormioController extends ChangeNotifier {
       notifier.dispose();
     }
     _pendingNotifiersToDispose.clear();
+    for (final tabNotifier in _pendingTabNotifiersToDispose) {
+      tabNotifier.dispose();
+    }
+    _pendingTabNotifiersToDispose.clear();
     for (final focusNode in _pendingFocusNodesToDispose) {
       focusNode.dispose();
     }
@@ -2894,8 +2954,18 @@ class FormioController extends ChangeNotifier {
     _fallbackFocusNodes.clear();
     _fallbackAnchorKeys.clear();
 
+    final disposedTabNotifiers = Set<_TabIndexValueNotifier>.identity();
+    for (final tabNotifier in _pendingTabNotifiersToDispose) {
+      if (disposedTabNotifiers.add(tabNotifier)) {
+        tabNotifier.dispose();
+      }
+    }
+    _pendingTabNotifiersToDispose.clear();
+
     for (final tabNotifier in _tabIndexNotifiers.values) {
-      tabNotifier.dispose();
+      if (disposedTabNotifiers.add(tabNotifier)) {
+        tabNotifier.dispose();
+      }
     }
     _tabIndexNotifiers.clear();
 

@@ -79,8 +79,10 @@ class FormioValidationRules {
   final String? customExpression;
 
   static int? _parseInt(Object? raw) {
-    if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
+    if (raw is num) {
+      if (!raw.isFinite) return null;
+      return raw is int ? raw : raw.toInt();
+    }
     if (raw is String && raw.trim().isNotEmpty) {
       return int.tryParse(raw.trim());
     }

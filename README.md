@@ -41,7 +41,7 @@ Add `formio_kit` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  formio_kit: ^1.2.0
+  formio_kit: ^1.2.1
 ```
 
 Register `FormioLocalizationsDelegate.delegate` in your `MaterialApp` to unlock automatic `en` / `ar` (and custom locale) translations:
@@ -436,14 +436,14 @@ Try the live **Flutter WebAssembly (`--wasm`)** studio directly in your browser 
 
 * **Live Interactive Demo**: [najiezzeldien.github.io/formio_kit](https://najiezzeldien.github.io/formio_kit/)
 
-Or run the bilingual (`AR` RTL / `EN` LTR) studio locally from [`example/`](example/) — covering the enterprise form, multi-step wizard, custom component registry, and read-only viewer with a live JSON playground:
+Or run the bilingual (`AR` RTL / `EN` LTR, booting in English `LTR` by default) studio locally from [`example/`](https://github.com/najiezzeldien/formio_kit/tree/main/example) — covering the enterprise form, multi-step wizard, custom component registry, and read-only viewer with a live JSON playground:
 
 ```sh
 cd example
 flutter run
 ```
 
-See [`example/README.md`](example/README.md) for a tour of each tab.
+See [`example/README.md`](https://github.com/najiezzeldien/formio_kit/blob/main/example/README.md) for a tour of each tab.
 
 ---
 
@@ -466,10 +466,10 @@ Need custom Form.io enterprise components, ERP / HR / ZATCA e-invoicing workflow
 
 ## Contributing
 
-Community contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before submitting a Pull Request to [`github.com/najiezzeldien/formio_kit`](https://github.com/najiezzeldien/formio_kit).
+Community contributions are welcome! Please read [CONTRIBUTING.md](https://github.com/najiezzeldien/formio_kit/blob/main/CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](https://github.com/najiezzeldien/formio_kit/blob/main/CODE_OF_CONDUCT.md) before submitting a Pull Request to [`github.com/najiezzeldien/formio_kit`](https://github.com/najiezzeldien/formio_kit).
 
 ## License & Attribution
 
 Copyright 2026 **Naji Ezzeldien** (`@najiezzeldien`).
 
-Licensed under the **Apache License, Version 2.0** — free for commercial and open-source use while preserving author copyright and [`NOTICE`](NOTICE) attribution. See [LICENSE](LICENSE) for full terms.
+Licensed under the **Apache License, Version 2.0** — free for commercial and open-source use while preserving author copyright and [`NOTICE`](https://github.com/najiezzeldien/formio_kit/blob/main/NOTICE) attribution. See [LICENSE](https://github.com/najiezzeldien/formio_kit/blob/main/LICENSE) for full terms.

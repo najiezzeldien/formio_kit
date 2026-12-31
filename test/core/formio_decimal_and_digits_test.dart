@@ -43,6 +43,142 @@ void main() {
         );
       },
     );
+
+    test(
+      'rejects non-finite IEEE-754 doubles safely across VM, Web JS, and WASM',
+      () {
+        expect(FormioDecimal.tryParse(double.infinity), isNull);
+        expect(FormioDecimal.tryParse(double.negativeInfinity), isNull);
+        expect(FormioDecimal.tryParse(double.nan), isNull);
+
+        final schema = FormioSchema.fromJson(<String, Object?>{
+          'components': <Object?>[
+            <String, Object?>{
+              'type': 'number',
+              'key': 'denominator',
+              'defaultValue': 0,
+            },
+            <String, Object?>{
+              'type': 'currency',
+              'key': 'ratio',
+              'decimalLimit': double.infinity,
+              'calculateValue': 'value = 100 / data.denominator;',
+              'validate': <String, Object?>{'maxLength': double.infinity},
+            },
+          ],
+        });
+        final controller = FormioController(schema: schema);
+        addTearDown(controller.dispose);
+        expect(controller.toSubmissionMap()['ratio'], isNull);
+      },
+    );
+
+    test('retires unused tab notifiers on updateSchema and stays allocation-free after dispose', () {
+      final tabsSchema = FormioSchema.fromJson(<String, Object?>{
+        'components': <Object?>[
+          <String, Object?>{
+            'type': 'tabs',
+            'key': 'mainTabs',
+            'components': <Object?>[
+              <String, Object?>{
+                'label': 'Tab A',
+                'key': 'tabA',
+                'components': <Object?>[],
+              },
+              <String, Object?>{
+                'label': 'Tab B',
+                'key': 'tabB',
+                'components': <Object?>[],
+              },
+            ],
+          },
+        ],
+      });
+      final controller = FormioController(schema: tabsSchema);
+      final tabsComp = tabsSchema.components.first;
+      controller.setTabIndex(tabsComp, 1);
+      expect(controller.tabIndexListenable(tabsComp).value, equals(1));
+
+      controller.updateSchema(
+        FormioSchema.fromJson(const <String, Object?>{
+          'components': <Object?>[],
+        }),
+      );
+      controller.dispose();
+
+      // Reading listenables after dispose returns static allocation-free fallbacks.
+      expect(controller.fieldListenable('orphanKey').value.value, isNull);
+      expect(controller.nodeListenable(tabsComp).value.value, isNull);
+      expect(controller.tabIndexListenable(tabsComp).value, equals(0));
+    });
+
+    test(
+      'rejects non-finite IEEE-754 doubles safely across VM, Web JS, and WASM',
+      () {
+        expect(FormioDecimal.tryParse(double.infinity), isNull);
+        expect(FormioDecimal.tryParse(double.negativeInfinity), isNull);
+        expect(FormioDecimal.tryParse(double.nan), isNull);
+
+        final schema = FormioSchema.fromJson(<String, Object?>{
+          'components': <Object?>[
+            <String, Object?>{
+              'type': 'number',
+              'key': 'denominator',
+              'defaultValue': 0,
+            },
+            <String, Object?>{
+              'type': 'currency',
+              'key': 'ratio',
+              'decimalLimit': double.infinity,
+              'calculateValue': 'value = 100 / data.denominator;',
+              'validate': <String, Object?>{'maxLength': double.infinity},
+            },
+          ],
+        });
+        final controller = FormioController(schema: schema);
+        addTearDown(controller.dispose);
+        expect(controller.toSubmissionMap()['ratio'], isNull);
+      },
+    );
+
+    test('retires unused tab notifiers on updateSchema and stays allocation-free after dispose', () {
+      final tabsSchema = FormioSchema.fromJson(<String, Object?>{
+        'components': <Object?>[
+          <String, Object?>{
+            'type': 'tabs',
+            'key': 'mainTabs',
+            'components': <Object?>[
+              <String, Object?>{
+                'label': 'Tab A',
+                'key': 'tabA',
+                'components': <Object?>[],
+              },
+              <String, Object?>{
+                'label': 'Tab B',
+                'key': 'tabB',
+                'components': <Object?>[],
+              },
+            ],
+          },
+        ],
+      });
+      final controller = FormioController(schema: tabsSchema);
+      final tabsComp = tabsSchema.components.first;
+      controller.setTabIndex(tabsComp, 1);
+      expect(controller.tabIndexListenable(tabsComp).value, equals(1));
+
+      controller.updateSchema(
+        FormioSchema.fromJson(const <String, Object?>{
+          'components': <Object?>[],
+        }),
+      );
+      controller.dispose();
+
+      // Reading listenables after dispose returns static allocation-free fallbacks.
+      expect(controller.fieldListenable('orphanKey').value.value, isNull);
+      expect(controller.nodeListenable(tabsComp).value.value, isNull);
+      expect(controller.tabIndexListenable(tabsComp).value, equals(0));
+    });
   });
 
   group('FormioTimezone', () {

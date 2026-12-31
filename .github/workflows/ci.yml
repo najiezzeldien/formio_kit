@@ -19,10 +19,18 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Verify formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test example/lib example/test
       - name: Static analysis (fatal infos & API docs)
         run: flutter analyze --fatal-infos
+      - name: Validate API documentation links
+        run: dart doc --validate-links
       - name: Run unit and widget tests with coverage
         run: flutter test --coverage
+      - name: Analyze and test interactive Studio example
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
       - name: Verify pub.dev publish readiness
         run: flutter pub publish --dry-run

@@ -743,6 +743,7 @@ class _FormioAnchoredSelectFieldState
     final triggerBox = OverlayPortal(
       controller: _overlayController,
       overlayChildBuilder: (overlayContext) {
+        _measureTriggerGeometry();
         return Directionality(
           textDirection: capturedDirection,
           child: FormioStyleScope(
