@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://najiezzeldien.github.io/formio_kit/sitemap.xml

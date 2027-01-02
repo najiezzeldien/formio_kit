@@ -6,26 +6,78 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Interactive bilingual (EN LTR / AR RTL) WebAssembly showcase for formio_kit.">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="google-site-verification" content="wWVzD7T8pft7ie-oYJjeOl5fy-4yySa3D12XosMeMq0">
 
-  <!-- iOS meta tags & icons -->
+  <title>formio_kit — Form.io Dynamic Form, Wizard &amp; JSONLogic Package for Flutter</title>
+  <meta name="description" content="formio_kit (160/160 on pub.dev): Native Form.io dynamic form renderer, multi-step wizard, pure-Dart JSONLogic &amp; JS expression engine, ISO 4217 financial math, and zero-latency submission viewer for Flutter across Android, iOS, WebAssembly, macOS, Windows, and Linux.">
+  <meta name="keywords" content="formio_kit, Form.io Flutter, formio flutter, Flutter dynamic forms, Form.io Dart, Flutter JSON schema form, Flutter wizard form, JSONLogic Dart, Naji Ezzeldien, pub.dev">
+  <meta name="author" content="Naji Ezzeldien">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0F766E">
+  <link rel="canonical" href="https://najiezzeldien.github.io/formio_kit/">
+
+  <!-- Open Graph / LinkedIn / Social Cards -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="formio_kit — Flutter Form.io SDK">
+  <meta property="og:title" content="formio_kit — Native Form.io Dynamic Forms &amp; Wizard for Flutter (160/160 pub.dev)">
+  <meta property="og:description" content="Interactive Flutter WebAssembly Studio for formio_kit: native Form.io dynamic forms, multi-step wizard, pure-Dart JSONLogic/JS engine, ISO 4217 rounding policies, and bilingual EN/AR RTL support.">
+  <meta property="og:url" content="https://najiezzeldien.github.io/formio_kit/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/01_enterprise_form.webp">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="formio_kit — Form.io Dynamic Form &amp; Wizard Package for Flutter">
+  <meta name="twitter:description" content="100% pure-Dart, WebAssembly-ready Form.io renderer, multi-step wizard, JSONLogic engine, and submission viewer for Flutter (160/160 on pub.dev).">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/01_enterprise_form.webp">
+
+  <!-- iOS & PWA metadata -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="formio_kit Studio">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
-
-  <title>formio_kit Studio</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Schema.org Structured Data linking Live Studio <-> pub.dev <-> GitHub -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "formio_kit",
+    "alternateName": "Form.io Flutter Dynamic Form & Wizard SDK",
+    "description": "High-performance, customizable Form.io dynamic form renderer, multi-step wizard engine, pure-Dart JSONLogic & JavaScript expression evaluator, ISO 4217 financial math, and zero-latency submission viewer for Flutter.",
+    "programmingLanguage": ["Dart", "Flutter"],
+    "runtimePlatform": ["Flutter", "Android", "iOS", "WebAssembly", "macOS", "Windows", "Linux"],
+    "license": "https://opensource.org/licenses/Apache-2.0",
+    "url": "https://pub.dev/packages/formio_kit",
+    "installUrl": "https://pub.dev/packages/formio_kit/install",
+    "codeRepository": "https://github.com/najiezzeldien/formio_kit",
+    "targetProduct": {
+      "@type": "WebApplication",
+      "name": "formio_kit Interactive WebAssembly Studio",
+      "url": "https://najiezzeldien.github.io/formio_kit/",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "All"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Naji Ezzeldien",
+      "url": "https://najiezzeldien.github.io/naji_portfolio/"
+    },
+    "sameAs": [
+      "https://pub.dev/packages/formio_kit",
+      "https://github.com/najiezzeldien/formio_kit"
+    ]
+  }
+  </script>
+
   <style>
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
       background-color: #F8FAFC;
+      color: #0F172A;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
@@ -41,9 +93,15 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
       z-index: 9999;
       transition: opacity 0.22s ease-out;
+    }
+    #studio-boot-loader.is-fading {
+      opacity: 0;
+      pointer-events: none;
     }
     .studio-spinner {
       width: 34px;
@@ -53,11 +111,37 @@
       border-top-color: #0F766E;
       animation: studio-spin 0.75s linear infinite;
     }
-    .studio-caption {
-      font-size: 14px;
-      font-weight: 600;
+    .studio-heading {
+      margin: 4px 0 0;
+      font-size: 16px;
+      font-weight: 700;
       letter-spacing: 0.2px;
       color: #0F766E;
+    }
+    .studio-sub {
+      margin: 0;
+      max-width: 520px;
+      font-size: 13px;
+      line-height: 1.5;
+      opacity: 0.82;
+    }
+    .studio-links {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin: 4px 0 0;
+      padding: 0;
+      font-size: 12.5px;
+    }
+    .studio-links a {
+      color: #0F766E;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .studio-links a:hover {
+      text-decoration: underline;
     }
     @keyframes studio-spin {
       to { transform: rotate(360deg); }
@@ -65,15 +149,31 @@
   </style>
 </head>
 <body>
-  <div id="studio-boot-loader" role="status" aria-live="polite">
+  <main id="studio-boot-loader" role="status" aria-live="polite">
     <div class="studio-spinner" aria-hidden="true"></div>
-    <div class="studio-caption">Loading formio_kit Studio…</div>
-  </div>
+    <h1 class="studio-heading">Loading formio_kit WebAssembly Studio…</h1>
+    <p class="studio-sub">
+      Native Form.io dynamic form renderer, multi-step wizard, JSONLogic evaluator, and submission viewer for Flutter.
+    </p>
+    <nav aria-label="Package links">
+      <ul class="studio-links">
+        <li><a href="https://pub.dev/packages/formio_kit">formio_kit on pub.dev (160/160)</a></li>
+        <li><a href="https://github.com/najiezzeldien/formio_kit">GitHub Repository</a></li>
+        <li><a href="https://najiezzeldien.github.io/naji_portfolio/">Naji Ezzeldien Portfolio</a></li>
+      </ul>
+    </nav>
+  </main>
+  <noscript>
+    <p>
+      <strong>formio_kit</strong> is a 100% pure-Dart Form.io dynamic form renderer, multi-step wizard, JSONLogic engine, and submission viewer for Flutter.
+      View documentation and install instructions on <a href="https://pub.dev/packages/formio_kit">pub.dev/packages/formio_kit</a> or <a href="https://github.com/najiezzeldien/formio_kit">GitHub</a>.
+    </p>
+  </noscript>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       const loader = document.getElementById('studio-boot-loader');
       if (loader) {
-        loader.style.opacity = '0';
+        loader.classList.add('is-fading');
         setTimeout(function () { loader.remove(); }, 240);
       }
     });
