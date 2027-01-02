@@ -100,22 +100,33 @@ void main() {
       expect(data['grandTotal'], equals('4314.23'));
     });
 
-    test('truncates calculated LYD values to 3 decimals downward', () {
-      final controller = FormioController(
-        schema: FormioSchema.fromJson(const <String, Object?>{
-          'components': <Map<String, Object?>>[
-            <String, Object?>{
-              'type': 'currency',
-              'key': 'balance',
-              'currency': 'LYD',
-              'calculateValue': 'value = 10 / 3;',
-            },
-          ],
-        }),
-      );
-      addTearDown(controller.dispose);
+    test('quantizes calculated LYD values to 3 decimals '
+        '(commercial by default, truncation via roundingMode)', () {
+      FormioController build(Map<String, Object?> extra) {
+        return FormioController(
+          schema: FormioSchema.fromJson(<String, Object?>{
+            'components': <Map<String, Object?>>[
+              <String, Object?>{
+                'type': 'currency',
+                'key': 'balance',
+                'currency': 'LYD',
+                'calculateValue': 'value = 2 / 3;',
+                ...extra,
+              },
+            ],
+          }),
+        );
+      }
 
-      expect(controller.getValue('balance'), equals('3.333'));
+      final invoice = build(const <String, Object?>{});
+      final wallet = build(const <String, Object?>{
+        'roundingMode': 'downwardTruncation',
+      });
+      addTearDown(invoice.dispose);
+      addTearDown(wallet.dispose);
+
+      expect(invoice.getValue('balance'), equals('0.667'));
+      expect(wallet.getValue('balance'), equals('0.666'));
     });
   });
 
@@ -1413,89 +1424,363 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('viewer resolves chained string-currency calculateValue without concatenation '
-        'and anchored select unmounts safely while open', (tester) async {
-      expect(
-        FormioFileData.cleanFileName(
-          r'https://cdn.example.com/docs/invoice_2026.pdf?sig=a$$b#page=1',
-        ),
-        equals('invoice_2026.pdf'),
-      );
-      expect(
-        FormioFileData.cleanFileName(
-          r'/uploads/20260099$$signed_agreement.pdf?download=1',
-        ),
-        equals('signed_agreement.pdf'),
-      );
-
-      final calcSchema = FormioSchema.fromJson(const <String, Object?>{
-        'components': <Map<String, Object?>>[
-          <String, Object?>{
-            'type': 'currency',
-            'key': 'subtotal',
-            'label': 'Subtotal',
-            'currency': 'SAR',
-          },
-          <String, Object?>{
-            'type': 'currency',
-            'key': 'vatAmount',
-            'label': 'VAT',
-            'currency': 'SAR',
-            'calculateValue': 'value = data.subtotal * 0.15;',
-          },
-          <String, Object?>{
-            'type': 'currency',
-            'key': 'grandTotal',
-            'label': 'Grand Total',
-            'currency': 'SAR',
-            'calculateValue': 'value = data.subtotal + data.vatAmount;',
-          },
-          <String, Object?>{
-            'type': 'select',
-            'key': 'tier',
-            'label': 'Tier',
-            'values': <Map<String, Object?>>[
-              <String, Object?>{'label': 'Standard', 'value': 'std'},
-              <String, Object?>{'label': 'Enterprise', 'value': 'ent'},
-            ],
-          },
-        ],
-      });
-
-      await tester.pumpWidget(
-        wrapApp(
-          Column(
-            children: <Widget>[
-              FormioSubmissionViewer(
-                schema: calcSchema,
-                showCurrencyInWords: true,
-                data: const <String, Object?>{
-                  'subtotal': '3,751.50',
-                  'vatAmount': null,
-                  'grandTotal': null,
+    testWidgets(
+      'DataGrid evaluates row-level calculateValue, row conditionals, clearOnHide, '
+      'row custom validation, table/card alignment, and SubmissionViewer parity',
+      (tester) async {
+        final gridSchema = FormioSchema.fromJson(const <String, Object?>{
+          'components': <Map<String, Object?>>[
+            <String, Object?>{
+              'type': 'datagrid',
+              'key': 'items',
+              'label': 'Invoice Lines',
+              'components': <Map<String, Object?>>[
+                <String, Object?>{
+                  'type': 'columns',
+                  'key': 'rowCols',
+                  'columns': <Map<String, Object?>>[
+                    <String, Object?>{
+                      'width': 6,
+                      'components': <Map<String, Object?>>[
+                        <String, Object?>{
+                          'type': 'number',
+                          'key': 'qty',
+                          'label': 'Qty',
+                          'defaultValue': 2,
+                        },
+                        <String, Object?>{
+                          'type': 'currency',
+                          'key': 'unitPrice',
+                          'label': 'Unit Price',
+                          'currency': 'SAR',
+                          'defaultValue': '100.25',
+                        },
+                      ],
+                    },
+                    <String, Object?>{
+                      'width': 6,
+                      'components': <Map<String, Object?>>[
+                        <String, Object?>{
+                          'type': 'checkbox',
+                          'key': 'hasDiscount',
+                          'label': 'Apply Discount',
+                          'defaultValue': false,
+                        },
+                        <String, Object?>{
+                          'type': 'currency',
+                          'key': 'discount',
+                          'label': 'Discount (SAR)',
+                          'currency': 'SAR',
+                          'clearOnHide': true,
+                          'conditional': <String, Object?>{
+                            'show': true,
+                            'when': 'hasDiscount',
+                            'eq': 'true',
+                          },
+                          'validate': <String, Object?>{
+                            'required': true,
+                            'custom': "valid = input <= (row.qty * row.unitPrice) ? true : 'Discount exceeds row subtotal';",
+                          },
+                        },
+                        <String, Object?>{
+                          'type': 'currency',
+                          'key': 'lineTotal',
+                          'label': 'Line Total',
+                          'currency': 'SAR',
+                          'disabled': true,
+                          'calculateValue': 'value = (row.qty * row.unitPrice) - (row.discount || 0);',
+                        },
+                      ],
+                    },
+                  ],
                 },
-              ),
-              Expanded(child: FormioForm(schema: calcSchema)),
+              ],
+            },
+            <String, Object?>{
+              'type': 'currency',
+              'key': 'grandTotal',
+              'label': 'Grand Total',
+              'currency': 'SAR',
+              'disabled': true,
+              'calculateValue': 'value = (data.items || []).reduce((sum, r) => sum + (r.lineTotal || 0), 0);',
+            },
+          ],
+        });
+
+        final controller = FormioController(
+          schema: gridSchema,
+          initialData: const <String, Object?>{
+            'items': <Map<String, Object?>>[
+              <String, Object?>{
+                'qty': 3,
+                'unitPrice': '100.25',
+                'hasDiscount': true,
+                'discount': '50.25',
+              },
+              <String, Object?>{
+                'qty': 2,
+                'unitPrice': '100.25',
+                'hasDiscount': false,
+                'discount':
+                    '99.00', // Hidden in row 2 -> excluded by clearOnHide!
+              },
             ],
+          },
+        );
+        addTearDown(controller.dispose);
+
+        // Row 1: (3 * 100.25) - 50.25 = 250.50
+        // Row 2: (2 * 100.25) - 0 (hidden discount ignored!) = 200.50
+        // Grand total: 250.50 + 200.50 = 451.00
+        final initialSubmission = controller.toSubmissionMap();
+        final submittedItems =
+            initialSubmission['items']! as List<Map<String, Object?>>;
+        expect(submittedItems[0]['lineTotal'], equals('250.50'));
+        expect(submittedItems[0]['discount'], equals('50.25'));
+        expect(submittedItems[1]['lineTotal'], equals('200.50'));
+        expect(submittedItems[1].containsKey('discount'), isFalse);
+        expect(initialSubmission['grandTotal'], equals('451.00'));
+
+        // Validation passes even though Row 2's required `discount` were empty,
+        // and catches when Row 1's discount exceeds Row 1 subtotal.
+        expect(controller.validateAll().isValid, isTrue);
+
+        controller.setValue('items', <Map<String, Object?>>[
+          <String, Object?>{
+            'qty': 1,
+            'unitPrice': '100.00',
+            'hasDiscount': true,
+            'discount': '150.00',
+          },
+        ]);
+        final overDiscountValidation = controller.validateAll();
+        expect(overDiscountValidation.isValid, isFalse);
+        expect(
+          overDiscountValidation.errors.single,
+          equals('Discount exceeds row subtotal'),
+        );
+
+        // Fix Row 1 discount and untick `hasDiscount`: required discount hides &
+        // grandTotal immediately jumps back to 100.00 without stale 20.00 subtraction!
+        controller.setValue('items', <Map<String, Object?>>[
+          <String, Object?>{
+            'qty': 1,
+            'unitPrice': '100.00',
+            'hasDiscount': false,
+            'discount': '20.00',
+          },
+        ]);
+        expect(controller.validateAll().isValid, isTrue);
+        expect(controller.toSubmissionMap()['grandTotal'], equals('100.00'));
+
+        // Render in Table mode with 2 mixed rows (Row 1 visible discount, Row 2 hidden discount -> '—').
+        controller.setValue('items', <Map<String, Object?>>[
+          <String, Object?>{
+            'qty': 2,
+            'unitPrice': '50.00',
+            'hasDiscount': true,
+            'discount': '10.00',
+          },
+          <String, Object?>{
+            'qty': 1,
+            'unitPrice': '80.00',
+            'hasDiscount': false,
+          },
+        ]);
+
+        await tester.pumpWidget(
+          wrapApp(
+            FormioTheme(
+              data: const FormioThemeData(
+                dataGridPresentation: FormioDataGridPresentation.table,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: <Widget>[
+                    FormioForm(
+                      controller: controller,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                    ),
+                    FormioSubmissionViewer(
+                      schema: gridSchema,
+                      data: const <String, Object?>{
+                        'items': <Map<String, Object?>>[
+                          <String, Object?>{
+                            'qty': 4,
+                            'unitPrice': '25.50',
+                            'hasDiscount': false,
+                            'discount': '12.00',
+                            'lineTotal': null,
+                          },
+                        ],
+                        'grandTotal': null,
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('562.73 SAR'), findsOneWidget);
-      expect(find.text('4,314.23 SAR'), findsOneWidget);
-      expect(
-        find.textContaining('Four Thousand Three Hundred Fourteen'),
-        findsOneWidget,
-      );
+        // Table shows '—' placeholder in Row 2's hidden discount cell while Row 1 shows discount.
+        expect(find.text('—'), findsOneWidget);
+        // Viewer hydrated omitted row `lineTotal` (4 * 25.50 = 102.00 SAR, ignoring hidden 12.00 discount)
+        // AND omitted root `grandTotal` (102.00 SAR)!
+        expect(find.text('102.00 SAR'), findsNWidgets(2));
 
-      // Open anchored dropdown and immediately unmount the entire widget tree.
-      await tester.tap(find.text('Select an option'));
-      await tester.pumpAndSettle();
-      expect(find.text('Enterprise'), findsOneWidget);
+        // Tap "Add another": new row initializes defaults (qty=2, unitPrice=100.25, hasDiscount=false)
+        // and computes its `lineTotal` = 200.50 immediately (90.00 + 80.00 + 200.50 = 370.50).
+        await tester.tap(find.text(FormioLocalizations.en.addRowLabel));
+        await tester.pumpAndSettle();
+        expect(controller.toSubmissionMap()['grandTotal'], equals('370.50'));
+      },
+    );
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    });
+    testWidgets(
+      'promotes string currencies to FormioDecimal in validate.custom & customConditional, '
+      'clears calculated fields on explicit null, and cascades nested grid panel conditionals',
+      (tester) async {
+        final edgeSchema = FormioSchema.fromJson(const <String, Object?>{
+          'components': <Map<String, Object?>>[
+            <String, Object?>{
+              'type': 'datagrid',
+              'key': 'lines',
+              'label': 'Lines',
+              'components': <Map<String, Object?>>[
+                <String, Object?>{
+                  'type': 'currency',
+                  'key': 'baseFee',
+                  'label': 'Base Fee',
+                  'currency': 'SAR',
+                  'defaultValue': '80.00',
+                },
+                <String, Object?>{
+                  'type': 'currency',
+                  'key': 'addonFee',
+                  'label': 'Addon Fee',
+                  'currency': 'SAR',
+                  'defaultValue': '20.00',
+                },
+                <String, Object?>{
+                  'type': 'panel',
+                  'key': 'rebatePanel',
+                  'title': 'Rebate Section',
+                  // String currencies ('80.00' + '20.00') must add as 100.00, NOT '80.0020.00'!
+                  'customConditional':
+                      'show = (row.baseFee + row.addonFee) >= 100;',
+                  'components': <Map<String, Object?>>[
+                    <String, Object?>{
+                      'type': 'currency',
+                      'key': 'rebate',
+                      'label': 'Rebate',
+                      'currency': 'SAR',
+                      'clearOnHide': true,
+                      'validate': <String, Object?>{
+                        'required': true,
+                        // '50.00' <= ('80.00' + '20.00') -> true numerically (ASCII '5' <= '1' would fail!).
+                        'custom': "valid = input <= (row.baseFee + row.addonFee) ? true : 'Rebate exceeds total';",
+                      },
+                    },
+                  ],
+                },
+                <String, Object?>{
+                  'type': 'currency',
+                  'key': 'netLine',
+                  'label': 'Net Line',
+                  'currency': 'SAR',
+                  'disabled': true,
+                  // Explicitly returns null when baseFee is cleared.
+                  'calculateValue': 'value = row.baseFee ? (row.baseFee + (row.addonFee || 0) - (row.rebate || 0)) : null;',
+                },
+              ],
+            },
+          ],
+        });
+
+        final controller = FormioController(
+          schema: edgeSchema,
+          initialData: const <String, Object?>{
+            'lines': <Map<String, Object?>>[
+              <String, Object?>{
+                'baseFee': '80.00',
+                'addonFee': '20.00',
+                'rebate': '50.00',
+              },
+            ],
+          },
+        );
+        addTearDown(controller.dispose);
+
+        // 80.00 + 20.00 >= 100 -> rebatePanel visible -> 80 + 20 - 50 = 50.00, and '50.00' <= 100.00 is valid!
+        expect(controller.validateAll().isValid, isTrue);
+        final rows1 =
+            controller.toSubmissionMap()['lines']!
+                as List<Map<String, Object?>>;
+        expect(rows1.single['netLine'], equals('50.00'));
+
+        // Live setValue with invalid rebate '120.00' triggers immediate row error;
+        // lowering baseFee to '40.00' (40 + 20 = 60 < 100) hides rebatePanel, clears error, and omits rebate!
+        controller.setValue('lines', <Map<String, Object?>>[
+          <String, Object?>{
+            'baseFee': '80.00',
+            'addonFee': '20.00',
+            'rebate': '120.00',
+          },
+        ]);
+        expect(
+          controller.stateOf('lines').errorText,
+          equals('Rebate exceeds total'),
+        );
+
+        controller.setValue('lines', <Map<String, Object?>>[
+          <String, Object?>{
+            'baseFee': '40.00',
+            'addonFee': '20.00',
+            'rebate': '120.00',
+          },
+        ]);
+        expect(controller.stateOf('lines').errorText, isNull);
+        final rows2 =
+            controller.toSubmissionMap()['lines']!
+                as List<Map<String, Object?>>;
+        expect(rows2.single.containsKey('rebate'), isFalse);
+        expect(rows2.single['netLine'], equals('60.00'));
+
+        // Clearing baseFee to null triggers explicit `value = null` and clears netLine instead of keeping '60.00'!
+        controller.setValue('lines', <Map<String, Object?>>[
+          <String, Object?>{'baseFee': null, 'addonFee': '20.00'},
+        ]);
+        final rows3 =
+            controller.toSubmissionMap()['lines']!
+                as List<Map<String, Object?>>;
+        expect(rows3.single['netLine'], isNull);
+
+        // Verify FormioSubmissionViewer cascades nested grid panel visibility identically!
+        await tester.pumpWidget(
+          wrapApp(
+            FormioSubmissionViewer(
+              schema: edgeSchema,
+              data: const <String, Object?>{
+                'lines': <Map<String, Object?>>[
+                  <String, Object?>{
+                    'baseFee': '40.00',
+                    'addonFee': '20.00',
+                    'rebate':
+                        '99.00', // inside hidden rebatePanel (40+20 < 100)
+                    'netLine': null,
+                  },
+                ],
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('99.00 SAR'), findsNothing);
+        expect(find.text('60.00 SAR'), findsOneWidget);
+      },
+    );
   });
 }

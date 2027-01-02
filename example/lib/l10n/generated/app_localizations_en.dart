@@ -35,11 +35,11 @@ class ExampleLocalizationsEn extends ExampleLocalizations {
 
   @override
   String get enterpriseBanner =>
-      'Live O(1) reactive form: JSONLogic & Form.io logic rules, cascading lazyLoad remote selects, calendar textfields, exact FormioDecimal SAR VAT, DataGrid, files, and SVG signature.';
+      'Live O(1) reactive form: JSONLogic & logic rules, lazyLoad remote selects, calendar textfields, exact SAR VAT with selectable rounding, DataGrid, files, and signature.';
 
   @override
   String get wizardBanner =>
-      'Multi-step Form.io Wizard with per-step validation, SAR & 3-decimal LYD presets, survey matrix, Western numerals (0123456789), and automatic scroll-to-first-error.';
+      'Multi-step Form.io Wizard with per-step validation, SAR & ISO 4217 multi-currency fields, per-field rounding policies, survey matrix, Western numerals (0123456789), and scroll-to-first-error.';
 
   @override
   String get customBanner =>
@@ -132,6 +132,20 @@ class ExampleLocalizationsEn extends ExampleLocalizations {
 
   @override
   String get patchIncludeNulls => 'PATCH: includeNulls';
+
+  @override
+  String get roundingCommercial => 'Rounding: Commercial';
+
+  @override
+  String get roundingHalfEven => 'Rounding: Half-even';
+
+  @override
+  String get roundingTruncate => 'Rounding: Truncate';
+
+  @override
+  String currencyChip(String code) {
+    return 'Currency: $code';
+  }
 
   @override
   String get simulate422Chip => 'Simulate HTTP 422';

@@ -16,6 +16,8 @@ Originally architected and maintained by **Naji Ezzeldien ([@najiezzeldien](http
 | ![Enterprise Form.io form](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/01_enterprise_form.webp) | ![Exact SAR VAT calculation](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/03_exact_sar_vat.webp) | ![Wizard validation](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/04_wizard_validation.webp) |
 | **JSONLogic conditionals** | **Custom registry (dark)** | **Arabic RTL viewer + Tafqeet** |
 | ![JSONLogic conditional field](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/02_jsonlogic_conditional.webp) | ![Custom component registry in dark mode](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/05_custom_registry_dark.webp) | ![Arabic RTL submission viewer](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/06_viewer_rtl_tafqeet.webp) |
+| **Selectable rounding policy** | **Form-wide default currency** | |
+| ![Half-even (banker's) rounding switches VAT 562.725 from 562.73 to 562.72](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/07_rounding_policy.webp) | ![defaultCurrencyCode set to KWD renders fields without a currency with 3 decimals](https://raw.githubusercontent.com/najiezzeldien/formio_kit/main/screenshots/08_default_currency.webp) | |
 
 ---
 
@@ -26,7 +28,7 @@ Originally architected and maintained by **Naji Ezzeldien ([@najiezzeldien](http
 | **Rebuild Complexity** | Full-tree `setState` on every keystroke | **`O(1)` Granular Field Notifiers** (only affected fields rebuild) |
 | **Long-Form Memory** | Eager `Column` mounting every widget | **Virtualized `FormioForm.sliver`** (`SliverList.builder`) |
 | **Android 15/16 & WebAssembly** | Blocked by native `flutter_js` QuickJS C binaries (`16KB` ELF failures) | **100% Pure Dart/Flutter** across all 6 platforms (`Android`, `iOS`, `Web`, `macOS`, `Windows`, `Linux`) |
-| **Monetary Precision** | IEEE-754 `double` rounding drift (`0.1 + 0.2 != 0.3`) | **Exact `BigInt`-backed `FormioDecimal`** (`SAR` ZATCA 2-decimal `awayFromZero`, `LYD` 3-decimal `downwardTruncation`, `USD`, `EUR`) |
+| **Monetary Precision** | IEEE-754 `double` rounding drift (`0.1 + 0.2 != 0.3`) and one hard-coded rounding rule | **Exact `BigInt`-backed `FormioDecimal`** + the official **ISO 4217 minor-unit table** (`JPY` 0, `SAR`/`AED`/`USD`/`EUR` 2, `KWD`/`BHD`/`OMR`/`JOD`/`TND` 3) + a **selectable rounding policy**: commercial (`awayFromZero`), banker's (`halfEven`), or truncation (`downwardTruncation`) per field, per form, or per expression |
 | **Design Customization** | Locked into hardcoded Material widgets | **Universal `FormioThemeData` presentation modes** (`anchored`/`bottomSheet` selects, `table`/`cards` grids, `matrix`/`cards` surveys, `dropzone`/`button` files, full `fontFamily` & Dark Mode) + **`FormioComponentRegistry`** |
 | **Remote & Cascading Selects** | Eagerly fetches every endpoint at startup | **On-demand `lazyLoad: true`**, cascading `filter` (`{{ data.* }}` / `{{ row.* }}`) + `refreshOn` + `clearOnRefresh`, DataGrid column sharing, and zero-waste `readOnly` hydration |
 | **Dependency Footprint** | Forces `dio`, `http`, `file_picker`, `image_picker`, or old `intl ^0.18` | **Zero I/O Bloat & Universal Backend Fit** via `FormioNetworkAdapter`, `FormioFileAdapter`, `FormioDecimalSerialization`, `setFieldErrors` (`422`), `persistent`, async `onSubmit` lock, and `toFormioSubmission()` |
@@ -41,7 +43,7 @@ Add `formio_kit` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  formio_kit: ^1.2.1
+  formio_kit: ^1.3.0
 ```
 
 Register `FormioLocalizationsDelegate.delegate` in your `MaterialApp` to unlock automatic `en` / `ar` (and custom locale) translations:
@@ -232,20 +234,80 @@ class AppFormioNetworkAdapter implements FormioNetworkAdapter {
 }
 ```
 
-### 6. Exact Financial Math (`FormioDecimal`) & Currency Presets
+### 6. Exact Financial Math (`FormioDecimal`), ISO 4217 Currencies & Rounding Policy
 
 ```dart
 final net = FormioDecimal.parse('1250.50');
 final vat = net * FormioDecimal.parse('0.15'); // Exact 187.575
-final formattedSar = FormioCurrencyPreset.sar.format(vat); // "187.58 SAR" (awayFromZero)
+FormioCurrencyPreset.sar.format(vat); // "187.58 SAR" (default: commercial rounding)
 
-final walletLyd = FormioDecimal.parse('99.9999');
-final formattedLyd = FormioCurrencyPreset.lyd.format(walletLyd); // "99.999 LYD" (downwardTruncation)
+final wallet = FormioDecimal.parse('99.999');
+FormioCurrencyPreset.fromCode(
+  'SAR',
+  overrideRoundingMode: FormioRoundingMode.downwardTruncation,
+).format(wallet); // "99.99 SAR" (spendable wallet: truncation)
 
-// Bilingual Arabic & English monetary spelling (Tafqeet):
-final wordsAr = FormioTafqeet.format('18868.00', currencyCode: 'SAR', locale: 'ar');
-final wordsEn = FormioTafqeet.format('18868.00', currencyCode: 'SAR', locale: 'en');
+// Any ISO 4217 code resolves its official minor units automatically.
+FormioCurrencyPreset.fromCode('JPY').decimalDigits; // 0
+FormioCurrencyPreset.fromCode('KWD').decimalDigits; // 3
+FormioCurrencyPreset.fromCode('AED', overrideRoundingMode: FormioRoundingMode.halfEven);
+
+// Bilingual Arabic & English monetary spelling (Tafqeet) that follows the same policy:
+FormioTafqeet.format('18868.00', currencyCode: 'SAR', locale: 'ar');
+FormioTafqeet.format('562.725', currencyCode: 'SAR', locale: 'en', roundingMode: FormioRoundingMode.halfEven);
 ```
+
+**Fractional digits follow ISO 4217** (`FormioCurrencyPreset.isoMinorUnits`): `JPY`, `KRW`, `VND` use `0`; `SAR`, `AED`, `QAR`, `EGP`, `USD`, `EUR`, `GBP` and most currencies use `2`; `KWD`, `BHD`, `OMR`, `JOD`, `TND`, `IQD`, `LYD` use `3`; `CLF` uses `4`. Override per field with `decimalLimit` (`0..8`).
+
+> **Defaults:** Saudi Riyal (`FormioCurrencyPreset.sar`: 2 decimals, ZATCA-style commercial rounding) is the default currency whenever a `currency` field omits `"currency"`, and every ISO 4217 preset rounds commercially (`awayFromZero`). Truncation or banker's rounding is never applied implicitly: opt in per field (`"roundingMode"`), per form (`defaultRoundingMode`), or via `overrideRoundingMode`. Any currency, digit count, and rounding mode can be chosen freely, including a **form-wide default currency** (`defaultCurrencyCode`, below) and an app-wide fallback (`FormioCurrencyPreset.fallbackCode`).
+
+#### Pick one currency for the whole form
+
+Set `defaultCurrencyCode` once instead of repeating `"currency"` on every field. Fields that declare their own `"currency"` keep it (multi-currency forms stay possible):
+
+```dart
+FormioForm(schema: schema, defaultCurrencyCode: 'USD');        // or 'SAR', 'AED', 'KWD', 'EUR', 'JPY'...
+FormioSubmissionViewer(schema: schema, data: data, defaultCurrencyCode: 'USD');
+controller.defaultCurrencyCode = 'AED'; // recalculates totals, payload, and amount-in-words instantly
+```
+
+**Currency precedence:** the field's `"currency"` → the form's `defaultCurrencyCode` → the application-wide `FormioCurrencyPreset.fallbackCode` (`SAR` unless you change it). Codes are case-insensitive, and digits/symbols follow ISO 4217 (`'kwd'` → `1,234.500 KWD`, `'usd'` → `$1,234.50`).
+
+**Choose the last-resort currency for your whole app** (the value used when nothing else names a currency), once, before building any form:
+
+```dart
+void main() {
+  FormioCurrencyPreset.fallbackCode = 'USD'; // 'AED', 'EUR', 'KWD'... ; null restores SAR
+  runApp(const MyApp());
+}
+```
+
+**Expressions follow the same defaults.** `data.amount.toFixed(2)` uses the form's `defaultRoundingMode` and `tafqeet(data.amount, '', 'en')` spells the amount in the form's default currency, while explicit arguments always win: `toFixed(2, 'halfEven')` and `tafqeet(amount, 'USD', 'en', 'bankers')`.
+
+#### Choose the rounding policy that fits your legal and commercial context
+
+| `roundingMode` (schema / Dart) | Aliases accepted in JSON | `562.725` → 2 dp | `-562.725` | `1.239` | Typical use |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`awayFromZero`** *(default)* | `halfUp`, `commercial` | `562.73` | `-562.73` | `1.24` | Tax invoices, VAT, payroll, retail and consumer documents |
+| **`halfEven`** | `bankers`, `half_even` | `562.72` | `-562.72` | `1.24` | General ledgers, interest and FX engines (statistically unbiased) |
+| **`downwardTruncation`** | `truncate`, `towardZero` | `562.72` | `-562.72` | `1.23` | Spendable wallet balances and profit pay-outs (never credit value that does not exist) |
+
+> `formio_kit` provides the mechanisms, not legal advice. ZATCA e-invoicing (`BR-DEC` rules) caps monetary totals at 2 decimals, and commercial rounding is the common convention for invoices; regulators and accounting standards differ by country, so confirm the rule that applies to your documents with your tax advisor.
+
+**Precedence (highest first):**
+
+1. `"roundingMode"` on the component (applies to `currency` and to `number` with `decimalLimit`):
+   ```json
+   { "type": "currency", "key": "walletBalance", "currency": "SAR",
+     "roundingMode": "downwardTruncation", "calculateValue": "value = data.pendingProfit;" }
+   ```
+2. The form-level default — `FormioForm(defaultRoundingMode: ...)`, `FormioController.defaultRoundingMode`, and `FormioSubmissionViewer(defaultRoundingMode: ...)`. Assigning a new value to the controller recalculates every calculated field instantly (totals, payload, and amount-in-words stay consistent):
+   ```dart
+   controller.defaultRoundingMode = FormioRoundingMode.halfEven;
+   ```
+3. The currency preset default (`awayFromZero` for every built-in currency, whichever currency code resolved above).
+
+Inside expressions, pick a mode per call: `data.amount.toFixed(2, 'halfEven')`, JSONLogic `{"round": [value, 2, "halfEven"]}`, and `tafqeet(amount, 'SAR', 'en', 'bankers')`. Calls that omit the mode (`toFixed(2)`, `tafqeet(amount, '', 'en')`) use the form-level `defaultRoundingMode`.
 
 ### 7. Multi-Line JavaScript, `moment(...)` & Custom Functions (Pure Dart)
 
@@ -415,16 +477,44 @@ final envelope = controller.toFormioSubmission(
 );
 ```
 
+### 13. Row-Level `DataGrid` / `EditGrid` Rules (Calculations, Conditionals & Validation)
+
+Every row of a repeating grid is evaluated with `row` (the current row) and `data` (the whole form) in scope, using the same exact `FormioDecimal` arithmetic and rounding policy as root fields:
+
+```json
+{
+  "type": "datagrid", "key": "items", "label": "Invoice Lines",
+  "components": [
+    { "type": "number",   "key": "qty",       "defaultValue": 1 },
+    { "type": "currency", "key": "unitPrice", "currency": "SAR" },
+    { "type": "checkbox", "key": "hasDiscount" },
+    { "type": "currency", "key": "discount",  "currency": "SAR", "clearOnHide": true,
+      "conditional": { "show": true, "when": "hasDiscount", "eq": "true" },
+      "validate": { "required": true,
+        "custom": "valid = input <= (row.qty * row.unitPrice) ? true : 'Discount exceeds the line subtotal';" } },
+    { "type": "currency", "key": "lineTotal", "currency": "SAR", "disabled": true,
+      "calculateValue": "value = (row.qty * row.unitPrice) - (row.discount || 0);" }
+  ]
+},
+{ "type": "currency", "key": "grandTotal", "currency": "SAR", "disabled": true,
+  "calculateValue": "value = (data.items || []).reduce((sum, r) => sum + (r.lineTotal || 0), 0);" }
+```
+
+* A hidden cell with `clearOnHide: true` is excluded from row formulas, root totals, validation, `toSubmissionMap()`, and the read-only `FormioSubmissionViewer`.
+* `table` presentation keeps columns aligned (a hidden cell shows `—` and a column hidden in every row is removed); `cards` presentation simply omits the hidden field.
+* New rows (`Add another`) start from component defaults and compute their calculated columns immediately (`controller.createDefaultGridRow(grid)`).
+* Custom builders can read per-cell state in one `O(rows × columns)` pass with `controller.resolveGridRowStates(grid, rows)`.
+
 ---
 
 ## Supported Form.io Components & Features
 
 * **Text, Calendar & Masked Inputs**: `textfield` (including `"widget": { "type": "calendar" }` and HTML icon `prefix`/`suffix` extraction), `textarea`, `email`, `url`, `password` (with visibility toggle), `phoneNumber`, `tags`, `hidden`.
-* **Exact Numeric & Financial**: `number`, `currency` (`SAR`, `LYD`, `USD`, `EUR`, and custom ISO 4217 codes via `FormioDecimal`), plus deterministic `ar`/`en` monetary spelling (`FormioTafqeet` / `tafqeet(...)`).
+* **Exact Numeric & Financial**: `number`, `currency` (every ISO 4217 code with its official minor units, a selectable `roundingMode` — `awayFromZero` / `halfEven` / `downwardTruncation` — per field, per form, or per expression, via `FormioDecimal`), plus deterministic `ar`/`en` monetary spelling that follows the same policy (`FormioTafqeet` / `tafqeet(...)`).
 * **Selection & Cascading Async Remote Data**: `select` (single, `multiple`, `Choices.js`-style anchored `OverlayPortal` dropdown or modal bottom sheet, `lazyLoad: true`, `filter`, `refreshOn`, `clearOnRefresh`, `values`, `json`, and `url` via `FormioNetworkAdapter` with sub-millisecond `{{ item.prop }}` compilation), `radio` (`inline` & `stacked`), `selectboxes`, `checkbox`, `switch` (Adaptive Material 3 / Cupertino).
 * **Dates & Timezones**: `datetime`, `day`, `time` (stored in ISO-8601 UTC or pure `yyyy-MM-dd`; displayed in `Asia/Riyadh`, `Africa/Tripoli`, `UTC`, or device local timezone using Western numerals `0123456789` while preserving naive wall-clock timestamps).
 * **Rich Media & Signatures**: `signature` (zero-dependency vector SVG pad with `RepaintBoundary` isolation), `file` (`dropzone` & `button` presentations, legacy URL/map normalization, clickable read-only download tiles via `FormioFileAdapter`).
-* **Repeating & Matrix Data**: `datagrid` (`adaptive`, `table`, `cards`, including column-shared remote selects), `editgrid`, `survey` (`adaptive`, `matrix`, `cards`).
+* **Repeating & Matrix Data**: `datagrid` (`adaptive`, `table`, `cards`, including column-shared remote selects), `editgrid` — both with **row-level `calculateValue`, `conditional`, `logic`, `clearOnHide`, and row-scoped validation** — and `survey` (`adaptive`, `matrix`, `cards`).
 * **Structural & Multi-Step Layouts**: Multi-page `wizard` (`FormioWizardStepper`), `panel`, `fieldset`, `well`, responsive 12-unit `columns`, `tabs`, `table`, `container`, `htmlelement`, `content`, `button` (`submit`, `reset`, `event` with optional `primaryButtonGradient`), and `FormioSkeleton`.
 * **Logic, Multi-Line JS, `moment(...)` & Validation**: Pure-Dart `JsonLogicEvaluator` (including `reduce` and `_round`), Form.io dynamic `logic` triggers & property/value actions, `customDefaultValue`, AST-cached bounded `FormioExpressionEvaluator` (`if`/`else`, `for`/`while`, closures, `Array.reduce`/`map`/`filter`, `moment(...).diff/add/format`, `new Date(...)` comparisons & arithmetic, `Math.*`, `RegExp`, `tafqeet(...)`, and host-registered `customFunctions`), simple `when`/`eq` and Form.io v5 `conjunction` + `conditions[]` visibility rules, per-node duplicate-key isolation, `clearOnHide`, `persistent` (`true` / `false` / `'client-only'`), `setFieldErrors` (`HTTP 422 / 400`), `FormioDecimalSerialization`, async `onSubmit` double-submit lock, `toFormioSubmission()`, and runtime `FormioSchema.localize(dictionary)`.
 

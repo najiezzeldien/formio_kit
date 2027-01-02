@@ -87,10 +87,7 @@ class _FormioNumberComponentState extends State<FormioNumberComponent> {
   FormioCurrencyPreset? get _currencyPreset {
     final comp = widget.contextData.component;
     if (comp.type != 'currency') return null;
-    return FormioCurrencyPreset.fromCode(
-      comp.currencyCode,
-      overrideDecimalDigits: comp.decimalLimit,
-    );
+    return widget.contextData.controller.currencyPresetFor(comp);
   }
 
   String _formatForInput(Object? raw) {
@@ -104,9 +101,11 @@ class _FormioNumberComponentState extends State<FormioNumberComponent> {
         roundingMode: preset.roundingMode,
       );
     }
-    if (widget.contextData.component.decimalLimit != null) {
+    final comp = widget.contextData.component;
+    if (comp.decimalLimit != null) {
       return decimal.format(
-        decimalDigits: widget.contextData.component.decimalLimit,
+        decimalDigits: comp.decimalLimit,
+        roundingMode: widget.contextData.controller.roundingModeFor(comp),
       );
     }
     return decimal.format();

@@ -1,4 +1,5 @@
 import '../core/formio_decimal.dart';
+import '../core/formio_rounding_mode.dart';
 
 /// Pure-Dart, zero-FFI JSONLogic evaluator used for Form.io conditional
 /// visibility, calculated fields, and declarative validation rules.
@@ -431,7 +432,13 @@ class JsonLogicEvaluator {
     final precision = args.length > 1
         ? (FormioDecimal.tryParse(args[1])?.toSafeInt() ?? 0).clamp(0, 12)
         : 0;
-    return _unwrapDecimal(dec.round(decimalDigits: precision));
+    final mode = args.length > 2
+        ? (FormioRoundingMode.tryParse(args[2]) ??
+              FormioRoundingMode.awayFromZero)
+        : FormioRoundingMode.awayFromZero;
+    return _unwrapDecimal(
+      dec.round(decimalDigits: precision, roundingMode: mode),
+    );
   }
 
   static Object _unwrapDecimal(FormioDecimal decimal) => decimal.toJsonValue();

@@ -2,6 +2,28 @@
 
 All notable changes to `formio_kit` are documented in this file.
 
+## 1.3.0
+
+### Selectable legal rounding policy & full ISO 4217 currency support
+
+* **Three recognised rounding policies (`FormioRoundingMode`):** `awayFromZero` (commercial / tax-invoice rounding, the default), `halfEven` (banker's rounding for ledgers, interest, and FX), and `downwardTruncation` (spendable wallet balances and profit pay-outs). `FormioRoundingMode.tryParse` accepts friendly aliases (`halfUp`, `commercial`, `bankers`, `truncate`, `towardZero`, ...).
+* **Form-wide default currency:** new `FormioForm(defaultCurrencyCode:)`, `FormioController.defaultCurrencyCode` (assigning a new value recalculates instantly), `FormioSubmissionViewer(defaultCurrencyCode:)`, `FormioComponentSchema.resolveCurrencyCode`, and `FormioCurrencyPreset.normalizeCode`. Precedence: the field's `"currency"` → `defaultCurrencyCode` → `SAR`. Fully backward compatible (`null` keeps the Saudi Riyal default).
+* **App-wide last-resort currency:** `FormioCurrencyPreset.fallbackCode` (default `SAR`, set once in `main()` like `Intl.defaultLocale`; `null` restores `SAR`) replaces the previously hard-coded `SAR` everywhere, including `FormioCurrencyPreset.fromCode(null)` and `FormioTafqeet`.
+* **Expressions follow the form-level policy:** `toFixed(digits)` now uses `defaultRoundingMode`, and `tafqeet(amount, '', locale)` uses `defaultCurrencyCode`, in `calculateValue` (editable form and read-only viewer). Explicit arguments still win, so existing schemas behave identically when no form default is set.
+* **Per field, per form, or per expression:** new schema property `"roundingMode"` (for `currency` and for `number` with `decimalLimit`), new `FormioForm(defaultRoundingMode:)`, `FormioController.defaultRoundingMode` (assigning a new value recalculates every calculated field instantly), and `FormioSubmissionViewer(defaultRoundingMode:)` so the read-only summary always matches the editable form and the submitted payload. Precedence: field `roundingMode` > form default > currency preset default. Expressions accept an optional mode: `x.toFixed(2, 'halfEven')`, JSONLogic `{"round": [value, 2, "halfEven"]}`, and `tafqeet(amount, 'SAR', 'en', 'bankers')`.
+* **Official ISO 4217 minor units for every currency:** `FormioCurrencyPreset.fromCode` now resolves `0` decimals (`JPY`, `KRW`, `VND`, ...), `2` decimals (`SAR`, `AED`, `QAR`, `EGP`, `USD`, `EUR`, `GBP`, ...), `3` decimals (`KWD`, `BHD`, `OMR`, `JOD`, `TND`, `IQD`, `LYD`), and `4` decimals (`CLF`) automatically (`FormioCurrencyPreset.isoMinorUnits`, `minorUnitsOf`), with `overrideDecimalDigits` / `overrideRoundingMode`, `copyWith`, `quantize`, value equality, and clean symbol placement (`$1,234.50`, `£1,234.50`, `1,234.50 AED`, `¥1,235`).
+* **Amount in words follows the policy (`FormioTafqeet`):** `FormioTafqeet.format(..., roundingMode:)` quantizes exactly like the displayed amount and expands built-in bilingual (`ar` / `en`) currency spelling across `SAR` (default), `AED`, `QAR`, `KWD`, `BHD`, `OMR`, `JOD`, `EGP`, `TND`, `IQD`, `LYD`, `USD`, `EUR`, `GBP`, and `JPY`.
+* **Viewer/form consistency:** calculated values derived by `FormioSubmissionViewer` are quantized per component exactly like `FormioController`, so intermediate totals never drift between the editable form and the read-only view.
+
+> **Defaults & uniform ISO 4217 policy:** Saudi Riyal (`FormioCurrencyPreset.sar`, 2 decimals) is the default currency whenever a field and form omit `"currency"`, and **every** built-in ISO 4217 currency preset (0-, 2-, 3-, and 4-decimal currencies alike) now uniformly rounds with commercial `awayFromZero` unless another `FormioRoundingMode` (`halfEven` or `downwardTruncation`) is explicitly chosen per field (`"roundingMode"`), per form (`defaultRoundingMode`), or via `overrideRoundingMode`.
+
+### Row-level `DataGrid` / `EditGrid` rules engine
+
+* Per-row `calculateValue`, `conditional`, dynamic `logic` (`hidden`, `disabled`, `validate.required`, `value`), `clearOnHide`, and row-scoped `validate.custom` / `validate.json` (`row` and `data` in scope) with exact `FormioDecimal` promotion, in the controller, the table and card presentations, and `FormioSubmissionViewer`.
+* `FormioController.createDefaultGridRow`, `resolveGridCellState`, and an `O(rows × columns)` `resolveGridRowStates`; memoized `repeatingRowInputs` / `hasReactiveRowRules` via weak `Expando`s (zero retention).
+* Calculated fields distinguish an explicit `value = null` from an evaluation failure, string-encoded currencies are promoted to exact decimals inside `validate.custom`, `customConditional`, and `logic`, and row errors refresh live while typing.
+* Hidden table cells render a neutral `—` excluded from semantics, and required markers follow per-row rules.
+
 ## 1.2.1
 
 ### Multi-platform runtime hardening, memory lifecycle & default English boot

@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/formio_currency_preset.dart';
+import '../core/formio_decimal.dart';
+import '../core/formio_rounding_mode.dart';
 import 'formio_column_definition.dart';
 import 'formio_conditional_rule.dart';
 import 'formio_persistence_mode.dart';
@@ -35,6 +38,7 @@ class FormioComponentSchema {
     this.tableView = true,
     this.decimalLimit,
     this.currencyCode,
+    this.roundingMode,
     this.rowsCount = 3,
     this.action = 'submit',
     this.eventName,
@@ -163,6 +167,7 @@ class FormioComponentSchema {
       tableView: json['tableView'] != false,
       decimalLimit: _asInt(json['decimalLimit']),
       currencyCode: _nonEmpty(json['currency']),
+      roundingMode: FormioRoundingMode.tryParse(json['roundingMode']),
       rowsCount: (_asInt(json['rows']) ?? 3).clamp(2, 16),
       action: (_nonEmpty(json['action']) ?? 'submit').toLowerCase(),
       eventName: _nonEmpty(json['event']),
@@ -277,6 +282,92 @@ class FormioComponentSchema {
   /// Optional ISO 4217 currency code for `currency` components.
   final String? currencyCode;
 
+  /// Explicit per-field rounding policy parsed from the schema's
+  /// `"roundingMode"` property (`"awayFromZero"` / `"halfUp"`, `"halfEven"` /
+  /// `"bankers"`, or `"downwardTruncation"` / `"truncate"`).
+  ///
+  /// Applies to `currency` components and to `number` components with a
+  /// [decimalLimit]. When `null`, the form-level `defaultRoundingMode` and then
+  /// the currency preset default ([FormioRoundingMode.awayFromZero]) apply.
+  final FormioRoundingMode? roundingMode;
+
+  /// Resolves the effective ISO 4217 currency code of this component.
+  ///
+  /// Precedence: the component's own `"currency"`, then [fallback] (the
+  /// form-level `defaultCurrencyCode`), then
+  /// [FormioCurrencyPreset.fallbackCode] (`SAR` unless configured).
+  String resolveCurrencyCode({String? fallback}) =>
+      FormioCurrencyPreset.normalizeCode(currencyCode) ??
+      FormioCurrencyPreset.normalizeCode(fallback) ??
+      FormioCurrencyPreset.fallbackCode;
+
+  /// Resolves the effective [FormioRoundingMode] for this component.
+  ///
+  /// Precedence: explicit [roundingMode] on the component, then [fallback]
+  /// (the form-level `defaultRoundingMode`), then the currency preset default
+  /// (resolved with [fallbackCurrencyCode]), then
+  /// [FormioRoundingMode.awayFromZero].
+  FormioRoundingMode resolveRoundingMode({
+    FormioRoundingMode? fallback,
+    String? fallbackCurrencyCode,
+  }) {
+    final explicit = roundingMode ?? fallback;
+    if (explicit != null) return explicit;
+    if (type == 'currency') {
+      return FormioCurrencyPreset.fromCode(
+        resolveCurrencyCode(fallback: fallbackCurrencyCode),
+      ).roundingMode;
+    }
+    return FormioRoundingMode.awayFromZero;
+  }
+
+  /// Resolves the effective [FormioCurrencyPreset] of a `currency` component,
+  /// honoring [decimalLimit], [roundingMode], [fallbackRoundingMode] (the
+  /// form-level `defaultRoundingMode`), and [fallbackCurrencyCode] (the
+  /// form-level `defaultCurrencyCode`).
+  FormioCurrencyPreset resolveCurrencyPreset({
+    FormioRoundingMode? fallbackRoundingMode,
+    String? fallbackCurrencyCode,
+  }) {
+    return FormioCurrencyPreset.fromCode(
+      resolveCurrencyCode(fallback: fallbackCurrencyCode),
+      overrideDecimalDigits: decimalLimit,
+      overrideRoundingMode: roundingMode ?? fallbackRoundingMode,
+    );
+  }
+
+  /// Quantizes a calculated monetary or fixed-precision numeric result so the
+  /// stored value equals the displayed value exactly (for example VAT `562.725`
+  /// becomes `562.73` under commercial rounding and `562.72` under banker's
+  /// rounding). Returns [computed] unchanged for every other component type.
+  Object quantizeComputedValue(
+    Object computed, {
+    FormioRoundingMode? fallbackRoundingMode,
+    String? fallbackCurrencyCode,
+  }) {
+    final isCurrency = type == 'currency';
+    final isFixedNumber = type == 'number' && decimalLimit != null;
+    if (!isCurrency && !isFixedNumber) return computed;
+    final decimal = FormioDecimal.tryParse(computed);
+    if (decimal == null) return computed;
+    if (isCurrency) {
+      final preset = resolveCurrencyPreset(
+        fallbackRoundingMode: fallbackRoundingMode,
+        fallbackCurrencyCode: fallbackCurrencyCode,
+      );
+      return decimal.format(
+        decimalDigits: preset.decimalDigits,
+        roundingMode: preset.roundingMode,
+      );
+    }
+    final mode = resolveRoundingMode(fallback: fallbackRoundingMode);
+    final digits = decimalLimit!;
+    if (digits == 0) {
+      return decimal.round(decimalDigits: 0, roundingMode: mode).toJsonValue();
+    }
+    return decimal.format(decimalDigits: digits, roundingMode: mode);
+  }
+
   /// Visible line count for `textarea` inputs.
   final int rowsCount;
 
@@ -373,8 +464,87 @@ class FormioComponentSchema {
   /// Whether this component is a layout container rather than a value leaf.
   bool get isLayoutContainer => _isLayoutOnlyType(type);
 
+  static final Expando<List<FormioComponentSchema>> _repeatingRowInputsCache =
+      Expando<List<FormioComponentSchema>>('formio_repeatingRowInputs');
+  static final Expando<bool> _hasReactiveRowRulesCache = Expando<bool>(
+    'formio_hasReactiveRowRules',
+  );
+
   /// Whether this component creates a nested array scope (`datagrid`, `editgrid`).
   bool get isRepeatingGrid => type == 'datagrid' || type == 'editgrid';
+
+  /// Ordered leaf input components inside a repeating `datagrid` or `editgrid`
+  /// row, flattening nested layout wrappers (`columns`, `panel`, `fieldset`,
+  /// `well`, `table`) while stopping at nested repeating grids.
+  ///
+  /// Memoized via weak-reference [Expando] so repeated accesses run in `O(1)`
+  /// with zero allocations and zero GC retention overhead.
+  List<FormioComponentSchema> get repeatingRowInputs {
+    if (!isRepeatingGrid) return const <FormioComponentSchema>[];
+    final cached = _repeatingRowInputsCache[this];
+    if (cached != null) return cached;
+
+    final leaves = <FormioComponentSchema>[];
+    void collect(List<FormioComponentSchema> items) {
+      for (final child in items) {
+        if (child.input && child.key.isNotEmpty) {
+          leaves.add(child);
+        }
+        if (!child.isRepeatingGrid) {
+          if (child.components.isNotEmpty) collect(child.components);
+          for (final col in child.columns) {
+            collect(col.components);
+          }
+          for (final row in child.tableRows) {
+            for (final cell in row) {
+              collect(cell);
+            }
+          }
+        }
+      }
+    }
+
+    collect(components);
+    final frozen = List<FormioComponentSchema>.unmodifiable(leaves);
+    _repeatingRowInputsCache[this] = frozen;
+    return frozen;
+  }
+
+  /// Whether this repeating grid contains any row-level `calculateValue`,
+  /// `conditional`, or dynamic `logic` rule on its descendant components.
+  ///
+  /// Memoized via weak-reference [Expando] for `O(1)` access on hot build paths.
+  bool get hasReactiveRowRules {
+    if (!isRepeatingGrid) return false;
+    final cached = _hasReactiveRowRulesCache[this];
+    if (cached != null) return cached;
+
+    bool scan(List<FormioComponentSchema> items) {
+      for (final child in items) {
+        if (child.calculateValue != null ||
+            child.conditional.hasCondition ||
+            child.logicRules.isNotEmpty) {
+          return true;
+        }
+        if (!child.isRepeatingGrid) {
+          if (scan(child.components)) return true;
+          for (final col in child.columns) {
+            if (scan(col.components)) return true;
+          }
+          for (final row in child.tableRows) {
+            for (final cell in row) {
+              if (scan(cell)) return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    final result = scan(components);
+    _hasReactiveRowRulesCache[this] = result;
+    return result;
+  }
 
   /// Whether this component should render as a date/time picker control
   /// (`datetime`, `day`, `time`, or a `textfield` configured with
@@ -423,6 +593,7 @@ class FormioComponentSchema {
       tableView: tableView,
       decimalLimit: decimalLimit,
       currencyCode: currencyCode,
+      roundingMode: roundingMode,
       rowsCount: rowsCount,
       action: action,
       eventName: eventName,

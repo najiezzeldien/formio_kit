@@ -55,10 +55,9 @@ class _FormioRepeatingGridField extends StatelessWidget {
   }
 
   void _addRow(List<Map<String, Object?>> rows) {
-    final blankRow = <String, Object?>{
-      for (final child in contextData.component.components)
-        if (child.input) child.key: child.defaultValue,
-    };
+    final blankRow = contextData.controller.createDefaultGridRow(
+      contextData.component,
+    );
     contextData.onChanged(<Map<String, Object?>>[...rows, blankRow]);
   }
 
@@ -84,12 +83,17 @@ class _FormioRepeatingGridField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final comp = contextData.component;
-    final columns = comp.components
+    final columns = comp.repeatingRowInputs
         .where((c) => !c.isPermanentlyHidden)
         .toList(growable: false);
     if (columns.isEmpty) return const SizedBox.shrink();
 
     final rows = _extractRows();
+    final rowCellStates = contextData.controller.resolveGridRowStates(
+      comp,
+      rows,
+      isGridReadOnly: contextData.isReadOnly,
+    );
     final theme = contextData.theme;
 
     return FormioFieldChrome(
@@ -110,6 +114,7 @@ class _FormioRepeatingGridField extends StatelessWidget {
               contextData: contextData,
               columns: columns,
               rows: rows,
+              rowCellStates: rowCellStates,
               availableWidth: constraints.maxWidth,
               onAddRow: () => _addRow(rows),
               onUpdateCell: (r, k, v) => _updateCell(rows, r, k, v),
@@ -121,6 +126,7 @@ class _FormioRepeatingGridField extends StatelessWidget {
             contextData: contextData,
             columns: columns,
             rows: rows,
+            rowCellStates: rowCellStates,
             onAddRow: () => _addRow(rows),
             onUpdateCell: (r, k, v) => _updateCell(rows, r, k, v),
             onRemoveRow: (r) => _removeRow(rows, r),
@@ -180,6 +186,7 @@ class _FormioDataGridTable extends StatelessWidget {
     required this.contextData,
     required this.columns,
     required this.rows,
+    required this.rowCellStates,
     required this.availableWidth,
     required this.onAddRow,
     required this.onUpdateCell,
@@ -189,6 +196,7 @@ class _FormioDataGridTable extends StatelessWidget {
   final FormioComponentBuildContext contextData;
   final List<FormioComponentSchema> columns;
   final List<Map<String, Object?>> rows;
+  final List<Map<FormioComponentSchema, FormioFieldState>> rowCellStates;
   final double availableWidth;
   final VoidCallback onAddRow;
   final void Function(int rowIndex, String childKey, Object? value)
@@ -200,13 +208,25 @@ class _FormioDataGridTable extends StatelessWidget {
     final comp = contextData.component;
     final theme = contextData.theme;
     final canEdit = !contextData.isReadOnly;
+    final visibleColumns = comp.hasReactiveRowRules && rowCellStates.isNotEmpty
+        ? columns
+              .where(
+                (col) => rowCellStates.any(
+                  (rowMap) => rowMap[col]?.isVisible ?? true,
+                ),
+              )
+              .toList(growable: false)
+        : columns;
+    final effectiveColumns = visibleColumns.isNotEmpty
+        ? visibleColumns
+        : columns;
     final showRemoveColumn =
         canEdit && (comp.type == 'editgrid' || rows.length > 1);
     final safeWidth = availableWidth.isFinite ? availableWidth : 360.0;
     final removeColWidth = showRemoveColumn ? 48.0 : 0.0;
     final computedColWidth = math.max(
       theme.dataGridMinColumnWidth,
-      (safeWidth - removeColWidth - 2.0) / columns.length,
+      (safeWidth - removeColWidth - 2.0) / effectiveColumns.length,
     );
     final tableBorderColor = theme.resolveTableBorderColor(context);
 
@@ -226,7 +246,8 @@ class _FormioDataGridTable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _FormioDataGridTableHeader(
-                  columns: columns,
+                  columns: effectiveColumns,
+                  rowCellStates: rowCellStates,
                   columnWidth: computedColWidth,
                   removeColumnWidth: removeColWidth,
                   contextData: contextData,
@@ -235,7 +256,8 @@ class _FormioDataGridTable extends StatelessWidget {
                   _FormioDataGridTableBodyRow(
                     key: ValueKey<String>('${comp.key}_trow_$r'),
                     rowData: rows[r],
-                    columns: columns,
+                    cellStates: rowCellStates[r],
+                    columns: effectiveColumns,
                     columnWidth: computedColWidth,
                     removeColumnWidth: removeColWidth,
                     isLastRow: r == rows.length - 1,
@@ -263,15 +285,29 @@ class _FormioDataGridTable extends StatelessWidget {
 class _FormioDataGridTableHeader extends StatelessWidget {
   const _FormioDataGridTableHeader({
     required this.columns,
+    required this.rowCellStates,
     required this.columnWidth,
     required this.removeColumnWidth,
     required this.contextData,
   });
 
   final List<FormioComponentSchema> columns;
+  final List<Map<FormioComponentSchema, FormioFieldState>> rowCellStates;
   final double columnWidth;
   final double removeColumnWidth;
   final FormioComponentBuildContext contextData;
+
+  bool _isColumnRequired(FormioComponentSchema col) {
+    if (col.validation.required) return true;
+    final grid = contextData.component;
+    if (!grid.hasReactiveRowRules || rowCellStates.isEmpty) return false;
+    return rowCellStates.any((rowMap) {
+      final state = rowMap[col];
+      return state != null &&
+          state.isVisible &&
+          (state.isRequired ?? col.validation.required);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -315,7 +351,7 @@ class _FormioDataGridTableHeader extends StatelessWidget {
                       style: headerStyle,
                     ),
                   ),
-                  if (columns[c].validation.required) ...<Widget>[
+                  if (_isColumnRequired(columns[c])) ...<Widget>[
                     const SizedBox(width: 3),
                     Text(
                       '*',
@@ -338,6 +374,7 @@ class _FormioDataGridTableHeader extends StatelessWidget {
 class _FormioDataGridTableBodyRow extends StatelessWidget {
   const _FormioDataGridTableBodyRow({
     required this.rowData,
+    required this.cellStates,
     required this.columns,
     required this.columnWidth,
     required this.removeColumnWidth,
@@ -349,6 +386,7 @@ class _FormioDataGridTableBodyRow extends StatelessWidget {
   });
 
   final Map<String, Object?> rowData;
+  final Map<FormioComponentSchema, FormioFieldState> cellStates;
   final List<FormioComponentSchema> columns;
   final double columnWidth;
   final double removeColumnWidth;
@@ -376,23 +414,17 @@ class _FormioDataGridTableBodyRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (var c = 0; c < columns.length; c++)
-              Container(
-                width: columnWidth,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  border: c < columns.length - 1 || removeColumnWidth > 0
-                      ? BorderDirectional(end: BorderSide(color: cellDivider))
-                      : null,
-                ),
-                alignment: AlignmentDirectional.topStart,
-                child: _FormioDataGridCellInput(
-                  childSchema: columns[c],
-                  cellValue: rowData[columns[c].key],
-                  rowData: rowData,
-                  parentContext: contextData,
-                  suppressChrome: true,
-                  onChanged: (val) => onCellChanged(columns[c].key, val),
-                ),
+              _FormioDataGridTableBodyCell(
+                column: columns[c],
+                cellState:
+                    cellStates[columns[c]] ??
+                    FormioFieldState(value: rowData[columns[c].key]),
+                rowData: rowData,
+                columnWidth: columnWidth,
+                hasEndBorder: c < columns.length - 1 || removeColumnWidth > 0,
+                borderColor: cellDivider,
+                contextData: contextData,
+                onChanged: (val) => onCellChanged(columns[c].key, val),
               ),
             if (removeColumnWidth > 0)
               SizedBox(
@@ -417,11 +449,66 @@ class _FormioDataGridTableBodyRow extends StatelessWidget {
   }
 }
 
+class _FormioDataGridTableBodyCell extends StatelessWidget {
+  const _FormioDataGridTableBodyCell({
+    required this.column,
+    required this.cellState,
+    required this.rowData,
+    required this.columnWidth,
+    required this.hasEndBorder,
+    required this.borderColor,
+    required this.contextData,
+    required this.onChanged,
+  });
+
+  final FormioComponentSchema column;
+  final FormioFieldState cellState;
+  final Map<String, Object?> rowData;
+  final double columnWidth;
+  final bool hasEndBorder;
+  final Color borderColor;
+  final FormioComponentBuildContext contextData;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = contextData.theme;
+    return Container(
+      width: columnWidth,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: cellState.isVisible
+            ? null
+            : theme.resolveDisabledFillColor(context).withValues(alpha: 0.45),
+        border: hasEndBorder
+            ? BorderDirectional(end: BorderSide(color: borderColor))
+            : null,
+      ),
+      alignment: cellState.isVisible
+          ? AlignmentDirectional.topStart
+          : Alignment.center,
+      child: cellState.isVisible
+          ? _FormioDataGridCellInput(
+              childSchema: column,
+              cellState: cellState,
+              rowData: rowData,
+              parentContext: contextData,
+              suppressChrome: true,
+              onChanged: onChanged,
+            )
+          : ExcludeSemantics(
+              child: Text('—', style: theme.effectiveHintTextStyle(context)),
+            ),
+    );
+  }
+}
+
 class _FormioDataGridCards extends StatelessWidget {
   const _FormioDataGridCards({
     required this.contextData,
     required this.columns,
     required this.rows,
+    required this.rowCellStates,
     required this.onAddRow,
     required this.onUpdateCell,
     required this.onRemoveRow,
@@ -430,6 +517,7 @@ class _FormioDataGridCards extends StatelessWidget {
   final FormioComponentBuildContext contextData;
   final List<FormioComponentSchema> columns;
   final List<Map<String, Object?>> rows;
+  final List<Map<FormioComponentSchema, FormioFieldState>> rowCellStates;
   final VoidCallback onAddRow;
   final void Function(int rowIndex, String childKey, Object? value)
   onUpdateCell;
@@ -449,6 +537,7 @@ class _FormioDataGridCards extends StatelessWidget {
             key: ValueKey<String>('${comp.key}_row_$i'),
             rowIndex: i,
             rowData: rows[i],
+            cellStates: rowCellStates[i],
             columns: columns,
             contextData: contextData,
             onCellChanged: (childKey, val) => onUpdateCell(i, childKey, val),
@@ -468,6 +557,7 @@ class _FormioDataGridCardItem extends StatelessWidget {
   const _FormioDataGridCardItem({
     required this.rowIndex,
     required this.rowData,
+    required this.cellStates,
     required this.columns,
     required this.contextData,
     required this.onCellChanged,
@@ -477,6 +567,7 @@ class _FormioDataGridCardItem extends StatelessWidget {
 
   final int rowIndex;
   final Map<String, Object?> rowData;
+  final Map<FormioComponentSchema, FormioFieldState> cellStates;
   final List<FormioComponentSchema> columns;
   final FormioComponentBuildContext contextData;
   final void Function(String childKey, Object? value) onCellChanged;
@@ -537,20 +628,63 @@ class _FormioDataGridCardItem extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          for (var c = 0; c < columns.length; c++) ...<Widget>[
-            _FormioDataGridCellInput(
-              childSchema: columns[c],
-              cellValue: rowData[columns[c].key],
-              rowData: rowData,
-              parentContext: contextData,
-              suppressChrome: false,
-              onChanged: (val) => onCellChanged(columns[c].key, val),
-            ),
-            if (c < columns.length - 1)
-              SizedBox(height: theme.fieldSpacing * 0.75),
-          ],
+          _FormioDataGridCardCells(
+            columns: columns,
+            rowData: rowData,
+            cellStates: cellStates,
+            contextData: contextData,
+            onCellChanged: onCellChanged,
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _FormioDataGridCardCells extends StatelessWidget {
+  const _FormioDataGridCardCells({
+    required this.columns,
+    required this.rowData,
+    required this.cellStates,
+    required this.contextData,
+    required this.onCellChanged,
+  });
+
+  final List<FormioComponentSchema> columns;
+  final Map<String, Object?> rowData;
+  final Map<FormioComponentSchema, FormioFieldState> cellStates;
+  final FormioComponentBuildContext contextData;
+  final void Function(String childKey, Object? value) onCellChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleEntries =
+        <({FormioComponentSchema column, FormioFieldState state})>[];
+    for (final col in columns) {
+      final cellState =
+          cellStates[col] ?? FormioFieldState(value: rowData[col.key]);
+      if (cellState.isVisible) {
+        visibleEntries.add((column: col, state: cellState));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (var i = 0; i < visibleEntries.length; i++) ...<Widget>[
+          _FormioDataGridCellInput(
+            childSchema: visibleEntries[i].column,
+            cellState: visibleEntries[i].state,
+            rowData: rowData,
+            parentContext: contextData,
+            suppressChrome: false,
+            onChanged: (val) =>
+                onCellChanged(visibleEntries[i].column.key, val),
+          ),
+          if (i < visibleEntries.length - 1)
+            SizedBox(height: contextData.theme.fieldSpacing * 0.75),
+        ],
+      ],
     );
   }
 }
@@ -558,7 +692,7 @@ class _FormioDataGridCardItem extends StatelessWidget {
 class _FormioDataGridCellInput extends StatelessWidget {
   const _FormioDataGridCellInput({
     required this.childSchema,
-    required this.cellValue,
+    required this.cellState,
     required this.rowData,
     required this.parentContext,
     required this.suppressChrome,
@@ -566,7 +700,7 @@ class _FormioDataGridCellInput extends StatelessWidget {
   });
 
   final FormioComponentSchema childSchema;
-  final Object? cellValue;
+  final FormioFieldState cellState;
   final Map<String, Object?> rowData;
   final FormioComponentBuildContext parentContext;
   final bool suppressChrome;
@@ -583,9 +717,7 @@ class _FormioDataGridCellInput extends StatelessWidget {
             component: childSchema,
             controller: parentContext.controller,
             rowData: rowData,
-            fieldState: FormioFieldState(
-              value: cellValue,
-              isDisabled: parentContext.isReadOnly || childSchema.disabled,
+            fieldState: cellState.copyWith(
               isLoadingOptions: colState.isLoadingOptions,
               remoteOptions: colState.remoteOptions,
             ),
@@ -608,10 +740,7 @@ class _FormioDataGridCellInput extends StatelessWidget {
       component: childSchema,
       controller: parentContext.controller,
       rowData: rowData,
-      fieldState: FormioFieldState(
-        value: cellValue,
-        isDisabled: parentContext.isReadOnly || childSchema.disabled,
-      ),
+      fieldState: cellState,
       theme: parentContext.theme,
       localizations: parentContext.localizations,
       fileAdapter: parentContext.fileAdapter,

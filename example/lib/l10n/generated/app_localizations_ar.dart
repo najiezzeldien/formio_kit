@@ -35,11 +35,11 @@ class ExampleLocalizationsAr extends ExampleLocalizations {
 
   @override
   String get enterpriseBanner =>
-      'نموذج تفاعلي بسرعة O(1): شروط JSONLogic وقواعد logic، قوائم كسولة مترابطة (lazyLoad + filter)، تقويم مدمج، حسابات FormioDecimal، جدول DataGrid، مرفقات، وتوقيع.';
+      'نموذج تفاعلي بسرعة O(1): شروط JSONLogic وقواعد logic، قوائم كسولة مترابطة (lazyLoad + filter)، تقويم مدمج، حسابات FormioDecimal بسياسة تقريب قابلة للاختيار، جدول DataGrid، مرفقات، وتوقيع.';
 
   @override
   String get wizardBanner =>
-      'معالج متعدد الخطوات (Wizard) مع تحقق مستقل لكل خطوة، عملتي الريال والدينار الليبي (3 خانات)، مصفوفة Survey، أرقام قياسية (0123456789)، وتمرير تلقائي لأول خطأ.';
+      'معالج متعدد الخطوات (Wizard) مع تحقق مستقل لكل خطوة، عملة الريال السعودي وعملات ISO 4217 المتعددة مع سياسات التقريب لكل حقل، مصفوفة Survey، أرقام قياسية (0123456789)، وتمرير تلقائي لأول خطأ.';
 
   @override
   String get customBanner =>
@@ -132,6 +132,20 @@ class ExampleLocalizationsAr extends ExampleLocalizations {
 
   @override
   String get patchIncludeNulls => 'تحديث PATCH: تضمين null';
+
+  @override
+  String get roundingCommercial => 'التقريب: تجاري';
+
+  @override
+  String get roundingHalfEven => 'التقريب: مصرفي';
+
+  @override
+  String get roundingTruncate => 'التقريب: قطع';
+
+  @override
+  String currencyChip(String code) {
+    return 'العملة: $code';
+  }
 
   @override
   String get simulate422Chip => 'محاكاة خطأ 422';

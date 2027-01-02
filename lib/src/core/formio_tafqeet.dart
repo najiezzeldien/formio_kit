@@ -1,12 +1,15 @@
 import 'formio_currency_preset.dart';
 import 'formio_decimal.dart';
+import 'formio_rounding_mode.dart';
 
 /// Deterministic, exact-[FormioDecimal] bilingual (`ar` / `en`) monetary
 /// amount-in-words converter ("Tafqeet" / التفقيط المالي).
 ///
 /// Operates strictly on [BigInt] integer and minor-unit components so monetary
-/// spelling never suffers from binary `double` rounding drift, supporting
-/// 2-decimal currencies (`SAR`, `USD`, `EUR`) and 3-decimal currencies (`LYD`).
+/// spelling never suffers from binary `double` rounding drift across 0-decimal
+/// (`JPY`), 2-decimal (`SAR`, `AED`, `QAR`, `EGP`, `USD`, `EUR`, `GBP`), and
+/// 3-decimal (`KWD`, `BHD`, `OMR`, `JOD`, `TND`, `IQD`, `LYD`) ISO 4217
+/// currencies.
 abstract final class FormioTafqeet {
   static final Map<
     String,
@@ -63,6 +66,150 @@ abstract final class FormioTafqeet {
           enMinorSingular: 'Halala',
           enMinorPlural: 'Halalas',
         ),
+        'AED': (
+          arSingular: 'درهم إماراتي',
+          arDual: 'درهمان إماراتيان',
+          arPlural: 'دراهم إماراتية',
+          arAccusative: 'درهماً إماراتياً',
+          arMinorSingular: 'فلس',
+          arMinorDual: 'فلسان',
+          arMinorPlural: 'فلوس',
+          arMinorAccusative: 'فلساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'UAE Dirham',
+          enPlural: 'UAE Dirhams',
+          enMinorSingular: 'Fils',
+          enMinorPlural: 'Fils',
+        ),
+        'QAR': (
+          arSingular: 'ريال قطري',
+          arDual: 'ريالان قطريان',
+          arPlural: 'ريالات قطرية',
+          arAccusative: 'ريالاً قطرياً',
+          arMinorSingular: 'درهم',
+          arMinorDual: 'درهمان',
+          arMinorPlural: 'دراهم',
+          arMinorAccusative: 'درهماً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Qatari Riyal',
+          enPlural: 'Qatari Riyals',
+          enMinorSingular: 'Dirham',
+          enMinorPlural: 'Dirhams',
+        ),
+        'KWD': (
+          arSingular: 'دينار كويتي',
+          arDual: 'ديناران كويتيان',
+          arPlural: 'دنانير كويتية',
+          arAccusative: 'ديناراً كويتياً',
+          arMinorSingular: 'فلس',
+          arMinorDual: 'فلسان',
+          arMinorPlural: 'فلوس',
+          arMinorAccusative: 'فلساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Kuwaiti Dinar',
+          enPlural: 'Kuwaiti Dinars',
+          enMinorSingular: 'Fils',
+          enMinorPlural: 'Fils',
+        ),
+        'BHD': (
+          arSingular: 'دينار بحريني',
+          arDual: 'ديناران بحرينيان',
+          arPlural: 'دنانير بحرينية',
+          arAccusative: 'ديناراً بحرينياً',
+          arMinorSingular: 'فلس',
+          arMinorDual: 'فلسان',
+          arMinorPlural: 'فلوس',
+          arMinorAccusative: 'فلساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Bahraini Dinar',
+          enPlural: 'Bahraini Dinars',
+          enMinorSingular: 'Fils',
+          enMinorPlural: 'Fils',
+        ),
+        'OMR': (
+          arSingular: 'ريال عماني',
+          arDual: 'ريالان عمانيان',
+          arPlural: 'ريالات عمانية',
+          arAccusative: 'ريالاً عمانياً',
+          arMinorSingular: 'بيسة',
+          arMinorDual: 'بيستان',
+          arMinorPlural: 'بيسات',
+          arMinorAccusative: 'بيسة',
+          arMajorFeminine: false,
+          arMinorFeminine: true,
+          enSingular: 'Omani Rial',
+          enPlural: 'Omani Rials',
+          enMinorSingular: 'Baisa',
+          enMinorPlural: 'Baisa',
+        ),
+        'JOD': (
+          arSingular: 'دينار أردني',
+          arDual: 'ديناران أردنيان',
+          arPlural: 'دنانير أردنية',
+          arAccusative: 'ديناراً أردنياً',
+          arMinorSingular: 'فلس',
+          arMinorDual: 'فلسان',
+          arMinorPlural: 'فلوس',
+          arMinorAccusative: 'فلساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Jordanian Dinar',
+          enPlural: 'Jordanian Dinars',
+          enMinorSingular: 'Fils',
+          enMinorPlural: 'Fils',
+        ),
+        'EGP': (
+          arSingular: 'جنيه مصري',
+          arDual: 'جنيهان مصريان',
+          arPlural: 'جنيهات مصرية',
+          arAccusative: 'جنيهاً مصرياً',
+          arMinorSingular: 'قرش',
+          arMinorDual: 'قرشان',
+          arMinorPlural: 'قروش',
+          arMinorAccusative: 'قرشاً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Egyptian Pound',
+          enPlural: 'Egyptian Pounds',
+          enMinorSingular: 'Piastre',
+          enMinorPlural: 'Piastres',
+        ),
+        'TND': (
+          arSingular: 'دينار تونسي',
+          arDual: 'ديناران تونسيان',
+          arPlural: 'دنانير تونسية',
+          arAccusative: 'ديناراً تونسياً',
+          arMinorSingular: 'مليم',
+          arMinorDual: 'مليمان',
+          arMinorPlural: 'مليمات',
+          arMinorAccusative: 'مليماً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Tunisian Dinar',
+          enPlural: 'Tunisian Dinars',
+          enMinorSingular: 'Millime',
+          enMinorPlural: 'Millimes',
+        ),
+        'IQD': (
+          arSingular: 'دينار عراقي',
+          arDual: 'ديناران عراقيان',
+          arPlural: 'دنانير عراقية',
+          arAccusative: 'ديناراً عراقياً',
+          arMinorSingular: 'فلس',
+          arMinorDual: 'فلسان',
+          arMinorPlural: 'فلوس',
+          arMinorAccusative: 'فلساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Iraqi Dinar',
+          enPlural: 'Iraqi Dinars',
+          enMinorSingular: 'Fils',
+          enMinorPlural: 'Fils',
+        ),
         'LYD': (
           arSingular: 'دينار ليبي',
           arDual: 'ديناران ليبيان',
@@ -111,13 +258,51 @@ abstract final class FormioTafqeet {
           enMinorSingular: 'Cent',
           enMinorPlural: 'Cents',
         ),
+        'GBP': (
+          arSingular: 'جنيه إسترليني',
+          arDual: 'جنيهان إسترلينيان',
+          arPlural: 'جنيهات إسترلينية',
+          arAccusative: 'جنيهاً إسترلينياً',
+          arMinorSingular: 'بنس',
+          arMinorDual: 'بنسان',
+          arMinorPlural: 'بنسات',
+          arMinorAccusative: 'بنساً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'British Pound',
+          enPlural: 'British Pounds',
+          enMinorSingular: 'Penny',
+          enMinorPlural: 'Pence',
+        ),
+        'JPY': (
+          arSingular: 'ين ياباني',
+          arDual: 'ينان يابانيان',
+          arPlural: 'ينات يابانية',
+          arAccusative: 'يناً يابانياً',
+          arMinorSingular: 'سن',
+          arMinorDual: 'سنان',
+          arMinorPlural: 'سنات',
+          arMinorAccusative: 'سناً',
+          arMajorFeminine: false,
+          arMinorFeminine: false,
+          enSingular: 'Japanese Yen',
+          enPlural: 'Japanese Yen',
+          enMinorSingular: 'Sen',
+          enMinorPlural: 'Sen',
+        ),
       };
 
   // 999,999,999,999 (up to hundreds of billions).
   static final BigInt _maxSupportedMajor = BigInt.parse('999999999999');
 
   /// Converts [amount] into localized Arabic (`ar`) or English (`en`) words
-  /// using [currencyCode] (such as `'SAR'`, `'LYD'`, `'USD'`, `'EUR'`).
+  /// using [currencyCode] (defaults to Saudi Riyal `'SAR'`, and supports ISO
+  /// 4217 currencies such as `'AED'`, `'KWD'`, `'USD'`, `'EUR'`, `'GBP'`,
+  /// `'JPY'`).
+  ///
+  /// The amount is quantized to the currency's fractional digits using
+  /// [roundingMode] (commercial [FormioRoundingMode.awayFromZero] by default)
+  /// so the spelled words always match the displayed numeric amount.
   ///
   /// Returns an empty string if [amount] cannot be parsed as a [FormioDecimal]
   /// or exceeds `999,999,999,999`.
@@ -126,6 +311,7 @@ abstract final class FormioTafqeet {
     String? currencyCode,
     String locale = 'ar',
     int? overrideDecimalDigits,
+    FormioRoundingMode? roundingMode,
   }) {
     final decimal = FormioDecimal.tryParse(amount);
     if (decimal == null) return '';
@@ -133,6 +319,7 @@ abstract final class FormioTafqeet {
     final preset = FormioCurrencyPreset.fromCode(
       currencyCode,
       overrideDecimalDigits: overrideDecimalDigits,
+      overrideRoundingMode: roundingMode,
     );
     final quantized = decimal.round(
       decimalDigits: preset.decimalDigits,

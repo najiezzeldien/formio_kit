@@ -8,8 +8,8 @@
   "toggleLanguageTooltip": "Switch language (AR / EN)",
   "toggleThemeTooltip": "Switch Light / Dark theme",
   "toggleVisualStyleTooltip": "Toggle Adaptive / Cupertino style",
-  "enterpriseBanner": "Live O(1) reactive form: JSONLogic & Form.io logic rules, cascading lazyLoad remote selects, calendar textfields, exact FormioDecimal SAR VAT, DataGrid, files, and SVG signature.",
-  "wizardBanner": "Multi-step Form.io Wizard with per-step validation, SAR & 3-decimal LYD presets, survey matrix, Western numerals (0123456789), and automatic scroll-to-first-error.",
+  "enterpriseBanner": "Live O(1) reactive form: JSONLogic & logic rules, lazyLoad remote selects, calendar textfields, exact SAR VAT with selectable rounding, DataGrid, files, and signature.",
+  "wizardBanner": "Multi-step Form.io Wizard with per-step validation, SAR & ISO 4217 multi-currency fields, per-field rounding policies, survey matrix, Western numerals (0123456789), and scroll-to-first-error.",
   "customBanner": "Universal Design-System tokens (FormioThemeData) + FormioComponentRegistry: switch dropdown, radio, DataGrid, file, and gradient panel styles live.",
   "viewerBanner": "Zero-Latency FormioSubmissionViewer: toggle between raw Fallback mode and Schema-enriched mode (with calculated-field fallback & Tafqeet), or edit JSON live.",
   "modeEditable": "Editable form",
@@ -59,6 +59,17 @@
   "envelopeRawData": "Payload: data",
   "envelopeFormioServer": "Payload: Form.io Envelope",
   "patchIncludeNulls": "PATCH: includeNulls",
+  "roundingCommercial": "Rounding: Commercial",
+  "roundingHalfEven": "Rounding: Half-even",
+  "roundingTruncate": "Rounding: Truncate",
+  "currencyChip": "Currency: {code}",
+  "@currencyChip": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "simulate422Chip": "Simulate HTTP 422",
   "simulated422EmailError": "Server 422: Work email is already registered to another cost center."
 }

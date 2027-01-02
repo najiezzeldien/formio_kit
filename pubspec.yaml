@@ -2,7 +2,7 @@ name: formio_kit
 description: >-
   High-performance, customizable Form.io dynamic form renderer, wizard engine,
   JSONLogic evaluator, and zero-latency submission viewer for Flutter.
-version: 1.2.1
+version: 1.3.0
 homepage: https://github.com/najiezzeldien/formio_kit
 repository: https://github.com/najiezzeldien/formio_kit
 issue_tracker: https://github.com/najiezzeldien/formio_kit/issues
@@ -38,6 +38,10 @@ screenshots:
     path: screenshots/05_custom_registry_dark.webp
   - description: Arabic RTL submission viewer with SAR amount-in-words (Tafqeet), Western digits, and Asia/Riyadh timestamps.
     path: screenshots/06_viewer_rtl_tafqeet.webp
+  - description: Selectable rounding policy - half-even rounding turns the VAT tie 562.725 into 562.72 (commercial gives 562.73) with totals recalculated live.
+    path: screenshots/07_rounding_policy.webp
+  - description: Form-wide default currency - fields without a currency follow defaultCurrencyCode (here KWD, 3 ISO 4217 decimals) with totals recalculated live.
+    path: screenshots/08_default_currency.webp
 
 environment:
   sdk: ^3.13.0

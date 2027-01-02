@@ -1,3 +1,4 @@
+import '../core/formio_rounding_mode.dart';
 import 'formio_custom_function.dart';
 import 'formio_js_interpreter.dart';
 import 'json_logic_evaluator.dart';
@@ -38,10 +39,16 @@ class FormioExpressionEvaluator {
   /// `value = data.price * data.qty;`, `value = moment(data.to).diff(moment(data.from), 'days');`,
   /// or multi-line `if / for` scripts) against [context] (`data`, `row`,
   /// `input`) and returns the assigned [targetVariable] or returned result.
+  ///
+  /// [defaultRoundingMode] and [defaultCurrencyCode] supply the form-level
+  /// policies for `toFixed(digits)` and `tafqeet(amount)` calls that do not
+  /// name their own rounding mode or currency.
   Object? evaluateAssignment(
     String expression,
     Map<String, Object?> context, {
     String targetVariable = 'value',
+    FormioRoundingMode? defaultRoundingMode,
+    String? defaultCurrencyCode,
   }) {
     final trimmed = expression.trim();
     if (trimmed.isEmpty) return null;
@@ -50,6 +57,8 @@ class FormioExpressionEvaluator {
         trimmed,
         context,
         targetVariable: targetVariable,
+        defaultRoundingMode: defaultRoundingMode,
+        defaultCurrencyCode: defaultCurrencyCode,
       );
     } on Object {
       return null;

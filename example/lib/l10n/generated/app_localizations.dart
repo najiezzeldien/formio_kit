@@ -149,13 +149,13 @@ abstract class ExampleLocalizations {
   /// No description provided for @enterpriseBanner.
   ///
   /// In en, this message translates to:
-  /// **'Live O(1) reactive form: JSONLogic & Form.io logic rules, cascading lazyLoad remote selects, calendar textfields, exact FormioDecimal SAR VAT, DataGrid, files, and SVG signature.'**
+  /// **'Live O(1) reactive form: JSONLogic & logic rules, lazyLoad remote selects, calendar textfields, exact SAR VAT with selectable rounding, DataGrid, files, and signature.'**
   String get enterpriseBanner;
 
   /// No description provided for @wizardBanner.
   ///
   /// In en, this message translates to:
-  /// **'Multi-step Form.io Wizard with per-step validation, SAR & 3-decimal LYD presets, survey matrix, Western numerals (0123456789), and automatic scroll-to-first-error.'**
+  /// **'Multi-step Form.io Wizard with per-step validation, SAR & ISO 4217 multi-currency fields, per-field rounding policies, survey matrix, Western numerals (0123456789), and scroll-to-first-error.'**
   String get wizardBanner;
 
   /// No description provided for @customBanner.
@@ -325,6 +325,30 @@ abstract class ExampleLocalizations {
   /// In en, this message translates to:
   /// **'PATCH: includeNulls'**
   String get patchIncludeNulls;
+
+  /// No description provided for @roundingCommercial.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding: Commercial'**
+  String get roundingCommercial;
+
+  /// No description provided for @roundingHalfEven.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding: Half-even'**
+  String get roundingHalfEven;
+
+  /// No description provided for @roundingTruncate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding: Truncate'**
+  String get roundingTruncate;
+
+  /// No description provided for @currencyChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency: {code}'**
+  String currencyChip(String code);
 
   /// No description provided for @simulate422Chip.
   ///

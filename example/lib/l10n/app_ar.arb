@@ -8,8 +8,8 @@
   "toggleLanguageTooltip": "تبديل اللغة (عربي / EN)",
   "toggleThemeTooltip": "تبديل الوضع الفاتح / الداكن",
   "toggleVisualStyleTooltip": "تبديل نمط Material / Cupertino",
-  "enterpriseBanner": "نموذج تفاعلي بسرعة O(1): شروط JSONLogic وقواعد logic، قوائم كسولة مترابطة (lazyLoad + filter)، تقويم مدمج، حسابات FormioDecimal، جدول DataGrid، مرفقات، وتوقيع.",
-  "wizardBanner": "معالج متعدد الخطوات (Wizard) مع تحقق مستقل لكل خطوة، عملتي الريال والدينار الليبي (3 خانات)، مصفوفة Survey، أرقام قياسية (0123456789)، وتمرير تلقائي لأول خطأ.",
+  "enterpriseBanner": "نموذج تفاعلي بسرعة O(1): شروط JSONLogic وقواعد logic، قوائم كسولة مترابطة (lazyLoad + filter)، تقويم مدمج، حسابات FormioDecimal بسياسة تقريب قابلة للاختيار، جدول DataGrid، مرفقات، وتوقيع.",
+  "wizardBanner": "معالج متعدد الخطوات (Wizard) مع تحقق مستقل لكل خطوة، عملة الريال السعودي وعملات ISO 4217 المتعددة مع سياسات التقريب لكل حقل، مصفوفة Survey، أرقام قياسية (0123456789)، وتمرير تلقائي لأول خطأ.",
   "customBanner": "رموز التصميم الشاملة (FormioThemeData) + FormioComponentRegistry: جرّب التبديل الفوري لأنماط القوائم والجداول والمرفقات وتدرجات اللوحات.",
   "viewerBanner": "عارض الإرساليات الفوري FormioSubmissionViewer: بدّل بين العرض الخام والعرض المثرى بالـ Schema (مع حساب الإجماليات والتفقيط)، أو عدّل JSON مباشرة.",
   "modeEditable": "وضع الإدخال",
@@ -38,6 +38,10 @@
   "envelopeRawData": "المخرج: data",
   "envelopeFormioServer": "المخرج: مغلّف Form.io",
   "patchIncludeNulls": "تحديث PATCH: تضمين null",
+  "roundingCommercial": "التقريب: تجاري",
+  "roundingHalfEven": "التقريب: مصرفي",
+  "roundingTruncate": "التقريب: قطع",
+  "currencyChip": "العملة: {code}",
   "simulate422Chip": "محاكاة خطأ 422",
   "simulated422EmailError": "رفض الخادم (422): البريد الإلكتروني مرتبط بمركز تكلفة آخر."
 }

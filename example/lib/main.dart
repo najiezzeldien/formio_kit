@@ -132,6 +132,8 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
       FormioDecimalSerialization.exactString;
   bool _useFormioServerEnvelope = false;
   bool _includeNulls = false;
+  FormioRoundingMode _roundingMode = FormioRoundingMode.awayFromZero;
+  String? _currencyCode;
   FormioSelectPresentation _customSelectMode =
       FormioSelectPresentation.anchored;
   FormioDataGridPresentation _customGridMode =
@@ -158,6 +160,8 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
       timezone: FormioTimezone.asiaRiyadh,
       networkAdapter: _adapters,
       decimalSerialization: _decimalMode,
+      defaultRoundingMode: _roundingMode,
+      defaultCurrencyCode: _currencyCode,
       onDraftChanged: (draft) => _draftFieldCount.value = draft.length,
     );
     const initialPlaygroundMap = <String, Object?>{
@@ -243,6 +247,35 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
     setState(() {
       _decimalMode = next;
       _enterpriseController.decimalSerialization = next;
+    });
+  }
+
+  void _cycleRoundingMode() {
+    final next = switch (_roundingMode) {
+      FormioRoundingMode.awayFromZero => FormioRoundingMode.halfEven,
+      FormioRoundingMode.halfEven => FormioRoundingMode.downwardTruncation,
+      FormioRoundingMode.downwardTruncation => FormioRoundingMode.awayFromZero,
+    };
+    setState(() {
+      _roundingMode = next;
+      _enterpriseController.defaultRoundingMode = next;
+    });
+  }
+
+  static const List<String?> _currencyCycle = <String?>[
+    null,
+    'USD',
+    'KWD',
+    'JPY',
+  ];
+
+  void _cycleCurrency() {
+    final next =
+        _currencyCycle[(_currencyCycle.indexOf(_currencyCode) + 1) %
+            _currencyCycle.length];
+    setState(() {
+      _currencyCode = next;
+      _enterpriseController.defaultCurrencyCode = next;
     });
   }
 
@@ -369,6 +402,10 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
         decimalMode: _decimalMode,
         useFormioEnvelope: _useFormioServerEnvelope,
         includeNulls: _includeNulls,
+        roundingMode: _roundingMode,
+        currencyCode: _currencyCode,
+        onCycleRoundingMode: _cycleRoundingMode,
+        onCycleCurrency: _cycleCurrency,
         onCycleDecimalMode: _cycleDecimalSerialization,
         onToggleEnvelope: (v) => setState(() => _useFormioServerEnvelope = v),
         onToggleIncludeNulls: (v) => setState(() => _includeNulls = v),
@@ -401,6 +438,8 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
       _ViewerPlaygroundStudioTab(
         loc: loc,
         lang: lang,
+        roundingMode: _roundingMode,
+        currencyCode: _currencyCode,
         viewerUsesSchema: _viewerUsesSchema,
         onViewerModeChanged: (v) => setState(() => _viewerUsesSchema = v),
         lastSubmittedPayload: _lastSubmittedPayload,
@@ -578,6 +617,10 @@ class _EnterpriseStudioTab extends StatelessWidget {
     required this.decimalMode,
     required this.useFormioEnvelope,
     required this.includeNulls,
+    required this.roundingMode,
+    required this.currencyCode,
+    required this.onCycleRoundingMode,
+    required this.onCycleCurrency,
     required this.onCycleDecimalMode,
     required this.onToggleEnvelope,
     required this.onToggleIncludeNulls,
@@ -595,6 +638,10 @@ class _EnterpriseStudioTab extends StatelessWidget {
   final FormioDecimalSerialization decimalMode;
   final bool useFormioEnvelope;
   final bool includeNulls;
+  final FormioRoundingMode roundingMode;
+  final String? currencyCode;
+  final VoidCallback onCycleRoundingMode;
+  final VoidCallback onCycleCurrency;
   final VoidCallback onCycleDecimalMode;
   final ValueChanged<bool> onToggleEnvelope;
   final ValueChanged<bool> onToggleIncludeNulls;
@@ -608,6 +655,12 @@ class _EnterpriseStudioTab extends StatelessWidget {
       FormioDecimalSerialization.exactString => loc.decimalExactString,
       FormioDecimalSerialization.numbersOnly => loc.decimalNumbersOnly,
       FormioDecimalSerialization.jsonNumber => loc.decimalJsonNumber,
+    };
+
+    final roundingLabel = switch (roundingMode) {
+      FormioRoundingMode.awayFromZero => loc.roundingCommercial,
+      FormioRoundingMode.halfEven => loc.roundingHalfEven,
+      FormioRoundingMode.downwardTruncation => loc.roundingTruncate,
     };
 
     return CustomScrollView(
@@ -643,11 +696,10 @@ class _EnterpriseStudioTab extends StatelessWidget {
         ),
         if (!isReadOnly)
           SliverToBoxAdapter(
-            child: Padding(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 2),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Row(
                 children: <Widget>[
                   ChoiceChip(
                     label: Text(decimalLabel),
@@ -655,6 +707,25 @@ class _EnterpriseStudioTab extends StatelessWidget {
                         decimalMode != FormioDecimalSerialization.exactString,
                     onSelected: (_) => onCycleDecimalMode(),
                   ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.percent_rounded, size: 16),
+                    label: Text(roundingLabel),
+                    selected: roundingMode != FormioRoundingMode.awayFromZero,
+                    onSelected: (_) => onCycleRoundingMode(),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.payments_outlined, size: 16),
+                    label: Text(
+                      loc.currencyChip(
+                        currencyCode ?? FormioCurrencyPreset.fallbackCode,
+                      ),
+                    ),
+                    selected: currencyCode != null,
+                    onSelected: (_) => onCycleCurrency(),
+                  ),
+                  const SizedBox(width: 8),
                   ChoiceChip(
                     label: Text(
                       useFormioEnvelope
@@ -664,11 +735,13 @@ class _EnterpriseStudioTab extends StatelessWidget {
                     selected: useFormioEnvelope,
                     onSelected: onToggleEnvelope,
                   ),
+                  const SizedBox(width: 8),
                   FilterChip(
                     label: Text(loc.patchIncludeNulls),
                     selected: includeNulls,
                     onSelected: onToggleIncludeNulls,
                   ),
+                  const SizedBox(width: 8),
                   ActionChip(
                     avatar: const Icon(Icons.cloud_off_rounded, size: 16),
                     label: Text(loc.simulate422Chip),
@@ -684,6 +757,8 @@ class _EnterpriseStudioTab extends StatelessWidget {
             schema: schema,
             readOnly: true,
             initialData: DemoSchemas.sampleSubmissionData,
+            defaultRoundingMode: roundingMode,
+            defaultCurrencyCode: currencyCode,
             timezone: FormioTimezone.asiaRiyadh,
             networkAdapter: adapters,
             fileAdapter: adapters,
@@ -908,6 +983,8 @@ class _ViewerPlaygroundStudioTab extends StatelessWidget {
   const _ViewerPlaygroundStudioTab({
     required this.loc,
     required this.lang,
+    required this.roundingMode,
+    required this.currencyCode,
     required this.viewerUsesSchema,
     required this.onViewerModeChanged,
     required this.lastSubmittedPayload,
@@ -919,6 +996,8 @@ class _ViewerPlaygroundStudioTab extends StatelessWidget {
 
   final ExampleLocalizations loc;
   final String lang;
+  final FormioRoundingMode roundingMode;
+  final String? currencyCode;
   final bool viewerUsesSchema;
   final ValueChanged<bool> onViewerModeChanged;
   final Map<String, Object?> lastSubmittedPayload;
@@ -966,6 +1045,8 @@ class _ViewerPlaygroundStudioTab extends StatelessWidget {
           data: lastSubmittedPayload,
           schema: viewerUsesSchema ? enterpriseSchema : null,
           showCurrencyInWords: true,
+          defaultRoundingMode: roundingMode,
+          defaultCurrencyCode: currencyCode,
           optionOverrides: <String, List<FormioSelectOption>>{
             'department': DemoSchemas.departmentOptions(lang),
             'team': DemoSchemas.teamOptionsForDepartment('', lang),

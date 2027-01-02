@@ -5,8 +5,8 @@ enum FormioDecimalSerialization {
   /// values as exact base-10 `String`s (for example `"1250.50"`).
   ///
   /// Default mode: preserves 100% backward compatibility and prevents IEEE-754
-  /// binary floating-point rounding drift across `SAR` (2 decimals) and `LYD`
-  /// (3 decimals).
+  /// binary floating-point rounding drift across 2-decimal (`SAR`, `USD`,
+  /// `EUR`) and 3-decimal (`KWD`, `BHD`, `OMR`, `JOD`) ISO 4217 currencies.
   exactString,
 
   /// FinTech-safe hybrid: emits plain `number` components as JSON `num` (`int`

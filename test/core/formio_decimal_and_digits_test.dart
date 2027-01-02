@@ -27,9 +27,35 @@ void main() {
       );
     });
 
-    test('applies 3-decimal downwardTruncation for LYD spendable balances', () {
+    test(
+      'applies 3-decimal commercial rounding for 3-decimal ISO 4217 presets',
+      () {
+        final balance = FormioDecimal.parse('1540.7899');
+        expect(
+          FormioCurrencyPreset.fromCode('KWD').format(balance),
+          equals('1,540.790 KWD'),
+        );
+        expect(
+          FormioCurrencyPreset.lyd.format(balance),
+          equals('1,540.790 LYD'),
+        );
+      },
+    );
+
+    test('applies downwardTruncation when explicitly selected for spendable wallets', () {
       final balance = FormioDecimal.parse('1540.7899');
-      expect(FormioCurrencyPreset.lyd.format(balance), equals('1,540.789 LYD'));
+      final walletPreset = FormioCurrencyPreset.fromCode(
+        'SAR',
+        overrideRoundingMode: FormioRoundingMode.downwardTruncation,
+      );
+      expect(walletPreset.format(balance), equals('1,540.78 SAR'));
+      expect(
+        FormioCurrencyPreset.fromCode(
+          'KWD',
+          overrideRoundingMode: FormioRoundingMode.downwardTruncation,
+        ).format(balance),
+        equals('1,540.789 KWD'),
+      );
     });
 
     test(

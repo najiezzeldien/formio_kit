@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/formio_currency_preset.dart';
 import '../core/formio_decimal.dart';
+import '../core/formio_rounding_mode.dart';
 import '../core/formio_timezone.dart';
 import '../engine/formio_custom_function.dart';
 import '../engine/formio_expression_evaluator.dart';
@@ -115,6 +116,8 @@ class FormioController extends ChangeNotifier {
     this.draftDebounceDuration = const Duration(milliseconds: 450),
     this.autoValidateOnChange = true,
     this.decimalSerialization = FormioDecimalSerialization.exactString,
+    this._defaultRoundingMode,
+    String? defaultCurrencyCode,
     Map<String, FormioCustomFunction> customFunctions =
         const <String, FormioCustomFunction>{},
   }) : validator = customFunctions.isEmpty
@@ -127,6 +130,9 @@ class FormioController extends ChangeNotifier {
                      validator.expressionEvaluator.maxExecutionSteps,
                ),
              ),
+       _defaultCurrencyCode = FormioCurrencyPreset.normalizeCode(
+         defaultCurrencyCode,
+       ),
        _initialData = Map<String, Object?>.unmodifiable(initialData) {
     _hydrateSchema(initialData);
   }
@@ -166,6 +172,73 @@ class FormioController extends ChangeNotifier {
   /// values when [toSubmissionMap] or [toFormioSubmission] is called without an
   /// explicit per-call override.
   FormioDecimalSerialization decimalSerialization;
+
+  FormioRoundingMode? _defaultRoundingMode;
+
+  /// Form-level rounding policy applied to every `currency` component and every
+  /// `number` component with a `decimalLimit` that does not declare its own
+  /// `"roundingMode"` in the schema.
+  ///
+  /// `null` (default) keeps each currency preset's intrinsic policy, which is
+  /// commercial [FormioRoundingMode.awayFromZero] for all built-in currencies.
+  /// Assigning a new value instantly re-evaluates every calculated field, so
+  /// displayed totals, submission payloads, and amount-in-words stay consistent.
+  FormioRoundingMode? get defaultRoundingMode => _defaultRoundingMode;
+
+  set defaultRoundingMode(FormioRoundingMode? value) {
+    if (_defaultRoundingMode == value) return;
+    _defaultRoundingMode = value;
+    if (_disposed) return;
+    _recomputeConditionalsAndCalculations();
+    _emitDataMutation();
+    notifyListeners();
+  }
+
+  String? _defaultCurrencyCode;
+
+  /// Form-level ISO 4217 currency code (for example `'SAR'`, `'USD'`, `'AED'`,
+  /// `'KWD'`, `'JPY'`) used by every `currency` component that does not declare
+  /// its own `"currency"` in the schema.
+  ///
+  /// `null` (default) falls back to the Saudi Riyal (`SAR`). Codes are trimmed
+  /// and upper-cased. Assigning a new value instantly re-evaluates every
+  /// calculated field, so displayed totals, payloads, and amount-in-words stay
+  /// consistent.
+  String? get defaultCurrencyCode => _defaultCurrencyCode;
+
+  set defaultCurrencyCode(String? value) {
+    final normalized = FormioCurrencyPreset.normalizeCode(value);
+    if (_defaultCurrencyCode == normalized) return;
+    _defaultCurrencyCode = normalized;
+    if (_disposed) return;
+    _recomputeConditionalsAndCalculations();
+    _emitDataMutation();
+    notifyListeners();
+  }
+
+  /// Returns the effective ISO 4217 code of [component]: its own `currency`,
+  /// then this controller's [defaultCurrencyCode], then `SAR`.
+  String currencyCodeFor(FormioComponentSchema component) =>
+      component.resolveCurrencyCode(fallback: _defaultCurrencyCode);
+
+  /// Returns the effective [FormioCurrencyPreset] of [component] after applying
+  /// its `currency` (then [defaultCurrencyCode]), `decimalLimit`, per-field
+  /// `roundingMode`, and this controller's [defaultRoundingMode] (in that order
+  /// of precedence).
+  FormioCurrencyPreset currencyPresetFor(FormioComponentSchema component) =>
+      component.resolveCurrencyPreset(
+        fallbackRoundingMode: _defaultRoundingMode,
+        fallbackCurrencyCode: _defaultCurrencyCode,
+      );
+
+  /// Returns the effective [FormioRoundingMode] of [component] after applying
+  /// its per-field `roundingMode`, then this controller's [defaultRoundingMode],
+  /// then the currency preset default.
+  FormioRoundingMode roundingModeFor(FormioComponentSchema component) =>
+      component.resolveRoundingMode(
+        fallback: _defaultRoundingMode,
+        fallbackCurrencyCode: _defaultCurrencyCode,
+      );
 
   final Map<String, _FieldValueNotifier> _fieldNotifiers =
       <String, _FieldValueNotifier>{};
@@ -441,6 +514,7 @@ class FormioController extends ChangeNotifier {
         slots != null &&
         slots.isNotEmpty) {
       Map<String, Object?>? submissionSnapshot;
+      Map<String, Object?>? typedSubmissionSnapshot;
       for (final slot in slots) {
         if (!slot.node.input) continue;
         final slotState = slot.notifier.value;
@@ -453,20 +527,33 @@ class FormioController extends ChangeNotifier {
         if (!markTouched && slotState.errorText == null) continue;
 
         final needsData =
+            slot.node.isRepeatingGrid ||
             slot.node.validation.jsonLogic != null ||
             slot.node.validation.customExpression != null;
         if (needsData) {
           submissionSnapshot ??= _toEvaluationSnapshot();
+          typedSubmissionSnapshot ??= _numericTypedData(submissionSnapshot);
         }
-        final err = _safeValidate(
+        var err = _safeValidate(
           component: slot.node,
           value: slotState.value,
-          data: needsData ? submissionSnapshot! : const <String, Object?>{},
+          data: needsData
+              ? typedSubmissionSnapshot!
+              : const <String, Object?>{},
           localizations: _activeLocalizations,
           isDisabledOverride: slotState.isDisabled,
           isHiddenOverride: !slotState.isVisible,
           isRequiredOverride: slotState.isRequired,
         );
+        if (err == null && slot.node.isRepeatingGrid) {
+          err = _validateRepeatingGridRows(
+            slot.node,
+            slotState.value,
+            submissionSnapshot!,
+            typedSubmissionSnapshot!,
+            _activeLocalizations,
+          );
+        }
         slot.notifier.value = slotState.copyWith(
           errorText: err,
           clearError: err == null,
@@ -612,6 +699,185 @@ class FormioController extends ChangeNotifier {
     return anySwitched;
   }
 
+  /// Creates an initialized default row map for a repeating `datagrid` or
+  /// `editgrid` [gridComponent], applying component defaults (`checkbox: false`,
+  /// `selectboxes`, `customDefaultValue`) and immediately resolving any
+  /// row-level `calculateValue` or `logic` rules.
+  Map<String, Object?> createDefaultGridRow(
+    FormioComponentSchema gridComponent,
+  ) {
+    final rootSnapshot = _toEvaluationSnapshot();
+    final row = <String, Object?>{
+      for (final child in gridComponent.repeatingRowInputs)
+        child.key: _defaultValueFor(child, seedSnapshot: rootSnapshot),
+    };
+    if (!gridComponent.hasReactiveRowRules) {
+      return row;
+    }
+    return _evaluateGridRowValues(
+          grid: gridComponent,
+          rawRow: row,
+          rawRootSnapshot: rootSnapshot,
+          typedRootData: _numericTypedData(rootSnapshot),
+        ) ??
+        row;
+  }
+
+  /// Resolves the effective per-row visibility, disabled, required, and
+  /// remote-options [FormioFieldState] of [childComponent] inside a repeating
+  /// `datagrid` or `editgrid` [rowData].
+  ///
+  /// When rendering a full grid of rows, prefer [resolveGridRowStates] so the
+  /// form snapshot and row container tree are evaluated once in `O(R * C)`.
+  FormioFieldState resolveGridCellState(
+    FormioComponentSchema childComponent,
+    Map<String, Object?> rowData, {
+    FormioComponentSchema? gridComponent,
+    bool isGridReadOnly = false,
+  }) {
+    final effectiveReadOnly = readOnly || isGridReadOnly;
+    final colSlot = _slotByNode[childComponent];
+    if (gridComponent != null && !gridComponent.hasReactiveRowRules) {
+      return FormioFieldState(
+        value: rowData[childComponent.key],
+        isVisible: !childComponent.hidden && childComponent.type != 'hidden',
+        isDisabled: effectiveReadOnly || childComponent.disabled,
+        isRequired: childComponent.validation.required,
+        isLoadingOptions: colSlot?.notifier.value.isLoadingOptions ?? false,
+        remoteOptions: colSlot?.notifier.value.remoteOptions,
+      );
+    }
+    final rootSnapshot = _buildRawRootSnapshot(includeHidden: false);
+    final typedRoot = _numericTypedData(rootSnapshot);
+    final typedRow = gridComponent != null
+        ? _typeGridRowNumbers(gridComponent, rowData)
+        : rowData;
+    final evaluated = _evaluateSingleGridCellMeta(
+      grid: gridComponent,
+      child: childComponent,
+      typedRootData: typedRoot,
+      typedRowData: typedRow,
+      isGridReadOnly: effectiveReadOnly,
+    );
+    return FormioFieldState(
+      value: rowData[childComponent.key],
+      isVisible: evaluated.isVisible,
+      isDisabled: evaluated.isDisabled,
+      isRequired: evaluated.isRequired,
+      isLoadingOptions: colSlot?.notifier.value.isLoadingOptions ?? false,
+      remoteOptions: colSlot?.notifier.value.remoteOptions,
+    );
+  }
+
+  /// Resolves per-cell [FormioFieldState] maps for every row in [rows] of a
+  /// repeating [gridComponent] in a single `O(R * C)` batch pass.
+  ///
+  /// Allocates zero form snapshots when [gridComponent] has no row-level rules,
+  /// and shares a single typed root snapshot across all rows when reactive row
+  /// rules exist. Each returned row map uses identity comparison on
+  /// [FormioComponentSchema] for `O(1)` cell lookups during widget builds.
+  List<Map<FormioComponentSchema, FormioFieldState>> resolveGridRowStates(
+    FormioComponentSchema gridComponent,
+    List<Map<String, Object?>> rows, {
+    bool isGridReadOnly = false,
+  }) {
+    if (rows.isEmpty) {
+      return const <Map<FormioComponentSchema, FormioFieldState>>[];
+    }
+    final leaves = gridComponent.repeatingRowInputs;
+    final effectiveReadOnly = readOnly || isGridReadOnly;
+
+    if (!gridComponent.hasReactiveRowRules) {
+      return <Map<FormioComponentSchema, FormioFieldState>>[
+        for (final rowData in rows)
+          _buildStaticRowCellStates(
+            leaves: leaves,
+            rowData: rowData,
+            effectiveReadOnly: effectiveReadOnly,
+          ),
+      ];
+    }
+
+    final rootSnapshot = _buildRawRootSnapshot(includeHidden: false);
+    final typedRoot = _numericTypedData(rootSnapshot);
+    return <Map<FormioComponentSchema, FormioFieldState>>[
+      for (final rowData in rows)
+        _evaluateAllGridCellsInRow(
+          grid: gridComponent,
+          typedRootData: typedRoot,
+          rowData: rowData,
+          effectiveReadOnly: effectiveReadOnly,
+        ),
+    ];
+  }
+
+  Map<FormioComponentSchema, FormioFieldState> _buildStaticRowCellStates({
+    required List<FormioComponentSchema> leaves,
+    required Map<String, Object?> rowData,
+    required bool effectiveReadOnly,
+  }) {
+    final map = Map<FormioComponentSchema, FormioFieldState>.identity();
+    for (final child in leaves) {
+      final colSlot = _slotByNode[child];
+      map[child] = FormioFieldState(
+        value: rowData[child.key],
+        isVisible: !child.hidden && child.type != 'hidden',
+        isDisabled: effectiveReadOnly || child.disabled,
+        isRequired: child.validation.required,
+        isLoadingOptions: colSlot?.notifier.value.isLoadingOptions ?? false,
+        remoteOptions: colSlot?.notifier.value.remoteOptions,
+      );
+    }
+    return map;
+  }
+
+  Map<FormioComponentSchema, FormioFieldState> _evaluateAllGridCellsInRow({
+    required FormioComponentSchema grid,
+    required Map<String, Object?> typedRootData,
+    required Map<String, Object?> rowData,
+    required bool effectiveReadOnly,
+  }) {
+    final map = Map<FormioComponentSchema, FormioFieldState>.identity();
+    final typedRow = _typeGridRowNumbers(grid, rowData);
+
+    void walk(List<FormioComponentSchema> items, bool parentVis) {
+      for (final item in items) {
+        final meta = _evaluateRowNodeRuleMeta(
+          node: item,
+          typedRootData: typedRootData,
+          typedRowData: typedRow,
+          parentVisible: parentVis,
+          isGridReadOnly: effectiveReadOnly,
+        );
+        if (item.input && item.key.isNotEmpty) {
+          final colSlot = _slotByNode[item];
+          map[item] = FormioFieldState(
+            value: rowData[item.key],
+            isVisible: meta.isVisible,
+            isDisabled: meta.isDisabled,
+            isRequired: meta.isRequired,
+            isLoadingOptions: colSlot?.notifier.value.isLoadingOptions ?? false,
+            remoteOptions: colSlot?.notifier.value.remoteOptions,
+          );
+        }
+        if (!item.isRepeatingGrid) {
+          if (item.components.isNotEmpty) walk(item.components, meta.isVisible);
+          for (final col in item.columns) {
+            walk(col.components, meta.isVisible);
+          }
+          for (final r in item.tableRows) {
+            for (final c in r) {
+              walk(c, meta.isVisible);
+            }
+          }
+        }
+      }
+    }
+
+    walk(grid.components, true);
+    return map;
+  }
+
   /// Emits a custom button event name on [customEvents].
   void emitCustomEvent(String eventName) {
     if (!_disposed && !_customEventController.isClosed) {
@@ -619,11 +885,7 @@ class FormioController extends ChangeNotifier {
     }
   }
 
-  /// Builds the internal form data snapshot used by live expressions,
-  /// conditionals, remote filter templates, and cross-field validators
-  /// (including `"persistent": false` and `"persistent": "client-only"`
-  /// fields).
-  Map<String, Object?> _toEvaluationSnapshot({bool includeHidden = false}) {
+  Map<String, Object?> _buildRawRootSnapshot({required bool includeHidden}) {
     final output = <String, Object?>{};
     for (final entry in _fieldNotifiers.entries) {
       final slots = _slotsByKey[entry.key];
@@ -649,6 +911,31 @@ class FormioController extends ChangeNotifier {
       final val = entry.value.value.value;
       if (val != null) {
         output[entry.key] = val;
+      }
+    }
+    return output;
+  }
+
+  /// Builds the internal form data snapshot used by live expressions,
+  /// conditionals, remote filter templates, and cross-field validators
+  /// (including `"persistent": false` and `"persistent": "client-only"`
+  /// fields, while excluding hidden `clearOnHide: true` fields at both root
+  /// and repeating-grid row levels).
+  Map<String, Object?> _toEvaluationSnapshot({bool includeHidden = false}) {
+    final output = _buildRawRootSnapshot(includeHidden: includeHidden);
+    if (includeHidden) return output;
+
+    for (final entry in output.entries.toList(growable: false)) {
+      final comp = _componentsByKey[entry.key];
+      if (comp != null &&
+          comp.isRepeatingGrid &&
+          comp.hasReactiveRowRules &&
+          entry.value is List) {
+        output[entry.key] = _sanitizeGridRowsForEvaluation(
+          comp,
+          entry.value! as List<Object?>,
+          output,
+        );
       }
     }
     return output;
@@ -734,6 +1021,7 @@ class FormioController extends ChangeNotifier {
           val,
           comp,
           effectiveDecimalMode,
+          includeHidden: includeHidden,
           includeNonPersistent: includeNonPersistent,
           excludeKeys: excludeKeys,
           keyPrefix: key,
@@ -790,6 +1078,7 @@ class FormioController extends ChangeNotifier {
     Object val,
     FormioComponentSchema comp,
     FormioDecimalSerialization mode, {
+    required bool includeHidden,
     required bool includeNonPersistent,
     required Set<String> excludeKeys,
     required String keyPrefix,
@@ -797,10 +1086,7 @@ class FormioController extends ChangeNotifier {
     if (comp.type == 'currency') {
       final decimal = FormioDecimal.tryParse(val);
       if (decimal == null) return val;
-      final preset = FormioCurrencyPreset.fromCode(
-        comp.currencyCode,
-        overrideDecimalDigits: comp.decimalLimit,
-      );
+      final preset = currencyPresetFor(comp);
       if (mode == FormioDecimalSerialization.jsonNumber) {
         return decimal
             .round(
@@ -818,55 +1104,65 @@ class FormioController extends ChangeNotifier {
     if (comp.type == 'number') {
       final decimal = FormioDecimal.tryParse(val);
       if (decimal == null) return val;
+      final numberMode = roundingModeFor(comp);
       if (mode == FormioDecimalSerialization.numbersOnly ||
           mode == FormioDecimalSerialization.jsonNumber) {
         final quantized = comp.decimalLimit != null
-            ? decimal.round(decimalDigits: comp.decimalLimit!)
+            ? decimal.round(
+                decimalDigits: comp.decimalLimit!,
+                roundingMode: numberMode,
+              )
             : decimal;
         return quantized.toJsonNumber();
       }
       if (comp.decimalLimit != null && comp.decimalLimit! > 0) {
-        return decimal.format(decimalDigits: comp.decimalLimit);
+        return decimal.format(
+          decimalDigits: comp.decimalLimit,
+          roundingMode: numberMode,
+        );
       }
       return decimal.toJsonValue();
     }
 
     if (comp.isRepeatingGrid && val is List) {
-      final childByKey = <String, FormioComponentSchema>{};
-      void collectLeaves(List<FormioComponentSchema> nodes) {
-        for (final child in nodes) {
-          if (child.input && child.key.isNotEmpty) {
-            childByKey.putIfAbsent(child.key, () => child);
-          }
-          if (!child.isRepeatingGrid) {
-            if (child.components.isNotEmpty) collectLeaves(child.components);
-            for (final col in child.columns) {
-              collectLeaves(col.components);
-            }
-            for (final row in child.tableRows) {
-              for (final cell in row) {
-                collectLeaves(cell);
-              }
-            }
-          }
-        }
-      }
-
-      collectLeaves(comp.components);
+      final childByKey = <String, FormioComponentSchema>{
+        for (final child in comp.repeatingRowInputs) child.key: child,
+      };
+      final typedRootSnapshot = (!includeHidden && comp.hasReactiveRowRules)
+          ? _numericTypedData(_buildRawRootSnapshot(includeHidden: false))
+          : null;
 
       final mappedRows = <Map<String, Object?>>[];
       for (final Object? item in val) {
         if (item is! Map) continue;
+        final rowMap = item.map(
+          (k, v) => MapEntry<String, Object?>(k.toString(), v),
+        );
+        final rowCellStates = typedRootSnapshot != null
+            ? _evaluateAllGridCellsInRow(
+                grid: comp,
+                typedRootData: typedRootSnapshot,
+                rowData: rowMap,
+                effectiveReadOnly: readOnly,
+              )
+            : null;
         final rowOut = <String, Object?>{};
-        for (final cellEntry in item.entries) {
-          final cellKey = cellEntry.key.toString();
+        for (final cellEntry in rowMap.entries) {
+          final cellKey = cellEntry.key;
           final dottedKey = '$keyPrefix.$cellKey';
           if (excludeKeys.contains(dottedKey)) continue;
           final childComp = childByKey[cellKey];
-          if (childComp != null &&
-              !includeNonPersistent &&
-              !childComp.persistence.isSubmittedToServer) {
-            continue;
+          if (childComp != null) {
+            if (!includeNonPersistent &&
+                !childComp.persistence.isSubmittedToServer) {
+              continue;
+            }
+            if (!includeHidden &&
+                childComp.clearOnHide &&
+                rowCellStates != null &&
+                !(rowCellStates[childComp]?.isVisible ?? true)) {
+              continue;
+            }
           }
           final Object? rawCell = cellEntry.value;
           rowOut[cellKey] = (rawCell != null && childComp != null)
@@ -874,6 +1170,7 @@ class FormioController extends ChangeNotifier {
                   rawCell,
                   childComp,
                   mode,
+                  includeHidden: includeHidden,
                   includeNonPersistent: includeNonPersistent,
                   excludeKeys: excludeKeys,
                   keyPrefix: dottedKey,
@@ -1345,6 +1642,7 @@ class FormioController extends ChangeNotifier {
     FormioLocalizations localizations,
   ) {
     final data = _toEvaluationSnapshot();
+    final typedData = _numericTypedData(data);
     final errors = <String, String>{};
     final multiSlotKeysToSync = <String>{};
     String? firstInvalidKey;
@@ -1387,7 +1685,7 @@ class FormioController extends ChangeNotifier {
           var err = _safeValidate(
             component: node,
             value: currentValue,
-            data: data,
+            data: typedData,
             localizations: localizations,
             isDisabledOverride: slotState.isDisabled,
             isHiddenOverride: !nodeVisible,
@@ -1398,6 +1696,7 @@ class FormioController extends ChangeNotifier {
               node,
               currentValue,
               data,
+              typedData,
               localizations,
             );
           }
@@ -1452,21 +1751,59 @@ class FormioController extends ChangeNotifier {
     FormioComponentSchema grid,
     Object? rawRows,
     Map<String, Object?> rootData,
+    Map<String, Object?> typedRootData,
     FormioLocalizations localizations,
   ) {
     if (rawRows is! List) return null;
+    final gridSlot = _slotByNode[grid];
+    final gridDisabled =
+        readOnly || (gridSlot?.notifier.value.isDisabled ?? grid.disabled);
+    if (gridDisabled) return null;
+
+    final rowLeaves = grid.repeatingRowInputs;
     for (final item in rawRows) {
       if (item is! Map) continue;
       final rowMap = item.map(
         (k, v) => MapEntry<String, Object?>(k.toString(), v),
       );
-      for (final child in grid.components) {
-        if (!child.input) continue;
+      final cellStates = grid.hasReactiveRowRules
+          ? _evaluateAllGridCellsInRow(
+              grid: grid,
+              typedRootData: typedRootData,
+              rowData: rowMap,
+              effectiveReadOnly: gridDisabled,
+            )
+          : null;
+      final sanitizedRow = cellStates != null
+          ? <String, Object?>{
+              for (final e in rowMap.entries)
+                if (!rowLeaves.any(
+                  (c) =>
+                      c.key == e.key &&
+                      c.clearOnHide &&
+                      !(cellStates[c]?.isVisible ?? true),
+                ))
+                  e.key: e.value,
+            }
+          : rowMap;
+      final typedRow = _typeGridRowNumbers(grid, sanitizedRow);
+
+      for (final child in rowLeaves) {
+        final cellState = cellStates?[child];
+        final isVis =
+            cellState?.isVisible ?? (!child.hidden && child.type != 'hidden');
+        final isDis = cellState?.isDisabled ?? (gridDisabled || child.disabled);
+        final isReq = cellState?.isRequired;
+        if (!isVis || isDis) continue;
         final err = _safeValidate(
           component: child,
           value: rowMap[child.key],
-          data: <String, Object?>{...rootData, ...rowMap},
+          data: typedRootData,
+          row: typedRow,
           localizations: localizations,
+          isDisabledOverride: isDis,
+          isHiddenOverride: !isVis,
+          isRequiredOverride: isReq,
         );
         if (err != null) return err;
       }
@@ -1651,6 +1988,7 @@ class FormioController extends ChangeNotifier {
             hasCondition ||
             hasLogic ||
             node.calculateValue != null ||
+            node.hasReactiveRowRules ||
             cascadeVisibility;
         final isSharedKey = (keyCounts[node.key] ?? 0) > 1;
         final initialValue = node.key.isNotEmpty
@@ -2045,12 +2383,12 @@ class FormioController extends ChangeNotifier {
       return node.defaultValue;
     }
     if (node.customDefaultValue != null) {
-      final customComputed = _safeCalculation(
+      final customOutcome = _safeCalculation(
         node.customDefaultValue!,
-        seedSnapshot,
+        _numericTypedData(seedSnapshot),
       );
-      if (customComputed != null) {
-        return _quantizeCalculatedValue(node, customComputed);
+      if (customOutcome.succeeded && customOutcome.value != null) {
+        return _quantizeCalculatedValue(node, customOutcome.value!);
       }
     }
     return switch (node.type) {
@@ -2061,9 +2399,8 @@ class FormioController extends ChangeNotifier {
       'survey' => <String, String>{},
       'datagrid' => <Map<String, Object?>>[
         <String, Object?>{
-          for (final child in node.components)
-            if (child.input)
-              child.key: _defaultValueFor(child, seedSnapshot: seedSnapshot),
+          for (final child in node.repeatingRowInputs)
+            child.key: _defaultValueFor(child, seedSnapshot: seedSnapshot),
         },
       ],
       'editgrid' => <Map<String, Object?>>[],
@@ -2111,7 +2448,8 @@ class FormioController extends ChangeNotifier {
             if (triggerType == 'javascript') {
               final js = triggerRaw['javascript']?.toString() ?? '';
               if (js.trim().isNotEmpty) {
-                final res = _safeLogicTriggerJs(js, snapshot);
+                calcData ??= _numericTypedData(snapshot);
+                final res = _safeLogicTriggerJs(js, calcData);
                 triggered = JsonLogicEvaluator.isTruthy(res);
               }
             } else if (triggerType == 'simple') {
@@ -2122,7 +2460,8 @@ class FormioController extends ChangeNotifier {
                   whenField: simple['when']?.toString(),
                   equalsValue: simple['eq']?.toString(),
                 );
-                triggered = _safeVisibility(cond, snapshot);
+                calcData ??= _numericTypedData(snapshot);
+                triggered = _safeVisibility(cond, calcData);
               }
             } else if (triggerType == 'json') {
               final Object? jsonRule = triggerRaw['json'];
@@ -2169,9 +2508,11 @@ class FormioController extends ChangeNotifier {
                   final valScript = act['value']?.toString() ?? '';
                   if (valScript.trim().isNotEmpty) {
                     calcData ??= _numericTypedData(snapshot);
-                    final computedAct = _safeCalculation(valScript, calcData);
-                    if (computedAct != null) {
-                      nextValue = _quantizeCalculatedValue(node, computedAct);
+                    final actOutcome = _safeCalculation(valScript, calcData);
+                    if (actOutcome.succeeded) {
+                      nextValue = actOutcome.value != null
+                          ? _quantizeCalculatedValue(node, actOutcome.value!)
+                          : null;
                       valueComputed = true;
                     }
                   }
@@ -2181,17 +2522,40 @@ class FormioController extends ChangeNotifier {
           }
         }
 
-        final nextVisible =
-            parentVisible &&
-            node.type != 'hidden' &&
-            !effectiveHidden &&
-            _safeVisibility(node.conditional, snapshot);
+        final bool nextVisible;
+        if (!parentVisible || node.type == 'hidden' || effectiveHidden) {
+          nextVisible = false;
+        } else if (node.conditional.hasCondition) {
+          calcData ??= _numericTypedData(snapshot);
+          nextVisible = _safeVisibility(node.conditional, calcData);
+        } else {
+          nextVisible = true;
+        }
 
         if (nextVisible && node.calculateValue != null) {
           calcData ??= _numericTypedData(snapshot);
-          final computed = _safeCalculation(node.calculateValue!, calcData);
-          if (computed != null) {
-            nextValue = _quantizeCalculatedValue(node, computed);
+          final calcOutcome = _safeCalculation(node.calculateValue!, calcData);
+          if (calcOutcome.succeeded) {
+            nextValue = calcOutcome.value != null
+                ? _quantizeCalculatedValue(node, calcOutcome.value!)
+                : null;
+            valueComputed = true;
+          }
+        }
+
+        if (nextVisible &&
+            node.isRepeatingGrid &&
+            node.hasReactiveRowRules &&
+            nextValue is List) {
+          calcData ??= _numericTypedData(snapshot);
+          final updatedRows = _recomputeGridRows(
+            grid: node,
+            rawRows: nextValue,
+            rawRootSnapshot: snapshot,
+            typedRootData: calcData,
+          );
+          if (updatedRows != null) {
+            nextValue = updatedRows;
             valueComputed = true;
           }
         }
@@ -2245,20 +2609,32 @@ class FormioController extends ChangeNotifier {
     }
   }
 
-  Object? _safeCalculation(Object calcRule, Map<String, Object?> data) {
+  ({Object? value, bool succeeded}) _safeCalculation(
+    Object calcRule,
+    Map<String, Object?> data, {
+    Map<String, Object?>? row,
+  }) {
     try {
-      return _evaluateCalculation(calcRule, data);
+      final result = _evaluateCalculation(calcRule, data, row: row);
+      if (result is double && !result.isFinite) {
+        return (value: null, succeeded: false);
+      }
+      return (value: result, succeeded: true);
     } on Object catch (error) {
       _debugReport('calculateValue', error);
-      return null;
+      return (value: null, succeeded: false);
     }
   }
 
-  Object? _safeLogicTriggerJs(String script, Map<String, Object?> data) {
+  Object? _safeLogicTriggerJs(
+    String script,
+    Map<String, Object?> data, {
+    Map<String, Object?>? row,
+  }) {
     try {
       return validator.expressionEvaluator.evaluateAssignment(
         script,
-        <String, Object?>{'data': data, 'row': data},
+        <String, Object?>{'data': data, 'row': row ?? data},
         targetVariable: 'result',
       );
     } on Object catch (error) {
@@ -2267,12 +2643,17 @@ class FormioController extends ChangeNotifier {
     }
   }
 
-  Object? _safeLogicJson(Object jsonRule, Map<String, Object?> data) {
+  Object? _safeLogicJson(
+    Object jsonRule,
+    Map<String, Object?> data, {
+    Map<String, Object?>? row,
+  }) {
     try {
       return validator.jsonLogic.evaluate(jsonRule, <String, Object?>{
         'data': data,
-        'row': data,
+        'row': row ?? data,
         ...data,
+        ...?row,
       });
     } on Object catch (error) {
       _debugReport('logic.json', error);
@@ -2285,6 +2666,7 @@ class FormioController extends ChangeNotifier {
     required Object? value,
     required Map<String, Object?> data,
     required FormioLocalizations localizations,
+    Map<String, Object?>? row,
     bool? isDisabledOverride,
     bool? isHiddenOverride,
     bool? isRequiredOverride,
@@ -2294,6 +2676,7 @@ class FormioController extends ChangeNotifier {
         component: component,
         value: value,
         data: data,
+        row: row,
         localizations: localizations,
         isDisabledOverride: isDisabledOverride,
         isHiddenOverride: isHiddenOverride,
@@ -2319,21 +2702,430 @@ class FormioController extends ChangeNotifier {
     return rule.isVisible(data, evaluator: validator.expressionEvaluator);
   }
 
-  Object? _evaluateCalculation(Object calcRule, Map<String, Object?> data) {
+  Object? _evaluateCalculation(
+    Object calcRule,
+    Map<String, Object?> data, {
+    Map<String, Object?>? row,
+  }) {
+    final effectiveRow = row ?? data;
     if (calcRule is Map) {
       return validator.jsonLogic.evaluate(calcRule, <String, Object?>{
         'data': data,
+        'row': effectiveRow,
         ...data,
+        ...?row,
       });
     }
     if (calcRule is String && calcRule.trim().isNotEmpty) {
       return validator.expressionEvaluator.evaluateAssignment(
         calcRule,
-        <String, Object?>{'data': data, 'row': data},
+        <String, Object?>{'data': data, 'row': effectiveRow},
         targetVariable: 'value',
+        defaultRoundingMode: _defaultRoundingMode,
+        defaultCurrencyCode: _defaultCurrencyCode,
       );
     }
     return null;
+  }
+
+  List<Map<String, Object?>> _sanitizeGridRowsForEvaluation(
+    FormioComponentSchema grid,
+    List<Object?> rawRows,
+    Map<String, Object?> rawRootSnapshot,
+  ) {
+    final typedRoot = _numericTypedData(rawRootSnapshot);
+    final sanitized = <Map<String, Object?>>[];
+    for (final item in rawRows) {
+      if (item is! Map) continue;
+      final rowMap = item.map(
+        (k, v) => MapEntry<String, Object?>(k.toString(), v),
+      );
+      sanitized.add(_sanitizeSingleGridRow(grid, rowMap, typedRoot));
+    }
+    return sanitized;
+  }
+
+  Map<String, Object?> _typeGridRowNumbers(
+    FormioComponentSchema grid,
+    Map<String, Object?> rowMap,
+  ) {
+    final out = <String, Object?>{...rowMap};
+    for (final leaf in grid.repeatingRowInputs) {
+      if (leaf.type == 'number' || leaf.type == 'currency') {
+        final raw = out[leaf.key];
+        if (raw != null && raw is! FormioDecimal) {
+          final parsed = FormioDecimal.tryParse(raw);
+          if (parsed != null) {
+            out[leaf.key] = parsed;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  Map<String, Object?> _sanitizeSingleGridRow(
+    FormioComponentSchema grid,
+    Map<String, Object?> rowMap,
+    Map<String, Object?> typedRootData,
+  ) {
+    final cellStates = _evaluateAllGridCellsInRow(
+      grid: grid,
+      typedRootData: typedRootData,
+      rowData: rowMap,
+      effectiveReadOnly: readOnly,
+    );
+    final out = Map<String, Object?>.of(rowMap);
+    for (final child in grid.repeatingRowInputs) {
+      if (child.clearOnHide && !(cellStates[child]?.isVisible ?? true)) {
+        out.remove(child.key);
+      }
+    }
+    return out;
+  }
+
+  ({bool isVisible, bool isDisabled, bool? isRequired})
+  _evaluateSingleGridCellMeta({
+    required FormioComponentSchema? grid,
+    required FormioComponentSchema child,
+    required Map<String, Object?> typedRootData,
+    required Map<String, Object?> typedRowData,
+    required bool isGridReadOnly,
+  }) {
+    var parentVisible = true;
+    if (grid != null) {
+      bool? checkContainerPath(
+        List<FormioComponentSchema> items,
+        bool ancestorVis,
+      ) {
+        for (final item in items) {
+          final itemMeta = _evaluateRowNodeRuleMeta(
+            node: item,
+            typedRootData: typedRootData,
+            typedRowData: typedRowData,
+            parentVisible: ancestorVis,
+            isGridReadOnly: isGridReadOnly,
+          );
+          if (identical(item, child)) {
+            return ancestorVis;
+          }
+          if (!item.isRepeatingGrid) {
+            final inComp = checkContainerPath(
+              item.components,
+              itemMeta.isVisible,
+            );
+            if (inComp != null) return inComp;
+            for (final col in item.columns) {
+              final inCol = checkContainerPath(
+                col.components,
+                itemMeta.isVisible,
+              );
+              if (inCol != null) return inCol;
+            }
+            for (final r in item.tableRows) {
+              for (final c in r) {
+                final inCell = checkContainerPath(c, itemMeta.isVisible);
+                if (inCell != null) return inCell;
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      parentVisible = checkContainerPath(grid.components, true) ?? true;
+    }
+
+    return _evaluateRowNodeRuleMeta(
+      node: child,
+      typedRootData: typedRootData,
+      typedRowData: typedRowData,
+      parentVisible: parentVisible,
+      isGridReadOnly: isGridReadOnly,
+    );
+  }
+
+  ({bool isVisible, bool isDisabled, bool? isRequired})
+  _evaluateRowNodeRuleMeta({
+    required FormioComponentSchema node,
+    required Map<String, Object?> typedRootData,
+    required Map<String, Object?> typedRowData,
+    required bool parentVisible,
+    required bool isGridReadOnly,
+  }) {
+    var effectiveHidden = node.hidden;
+    var effectiveDisabled = isGridReadOnly || node.disabled;
+    bool? effectiveRequired;
+
+    if (node.logicRules.isNotEmpty) {
+      for (final rule in node.logicRules) {
+        final triggerRaw = rule['trigger'];
+        if (triggerRaw is! Map) continue;
+        final triggerType = (triggerRaw['type']?.toString() ?? '')
+            .trim()
+            .toLowerCase();
+        final actionsRaw = rule['actions'];
+        final actions = actionsRaw is List ? actionsRaw : const <Object?>[];
+
+        var triggered = false;
+        if (triggerType == 'javascript') {
+          final js = triggerRaw['javascript']?.toString() ?? '';
+          if (js.trim().isNotEmpty) {
+            final res = _safeLogicTriggerJs(
+              js,
+              typedRootData,
+              row: typedRowData,
+            );
+            triggered = JsonLogicEvaluator.isTruthy(res);
+          }
+        } else if (triggerType == 'simple') {
+          final simple = triggerRaw['simple'];
+          if (simple is Map) {
+            final cond = FormioConditionalRule(
+              show: simple['show'] != false,
+              whenField: simple['when']?.toString(),
+              equalsValue: simple['eq']?.toString(),
+            );
+            triggered = cond.isVisible(
+              typedRootData,
+              row: typedRowData,
+              evaluator: validator.expressionEvaluator,
+            );
+          }
+        } else if (triggerType == 'json') {
+          final Object? jsonRule = triggerRaw['json'];
+          if (jsonRule != null) {
+            final jsonRes = _safeLogicJson(
+              jsonRule,
+              typedRootData,
+              row: typedRowData,
+            );
+            triggered = JsonLogicEvaluator.isTruthy(jsonRes);
+          }
+        }
+
+        if (triggered) {
+          for (final act in actions) {
+            if (act is! Map) continue;
+            final actType = (act['type']?.toString() ?? '')
+                .trim()
+                .toLowerCase();
+            if (actType != 'property') continue;
+            final propSpec = act['property'];
+            final propName =
+                (propSpec is Map
+                    ? propSpec['value']?.toString()
+                    : propSpec?.toString()) ??
+                '';
+            final stateRaw = act['state'];
+            final boolState =
+                stateRaw == true ||
+                stateRaw?.toString().trim().toLowerCase() == 'true';
+            if (propName == 'hidden') {
+              effectiveHidden = boolState;
+            } else if (propName == 'disabled') {
+              effectiveDisabled = isGridReadOnly || boolState;
+            } else if (propName == 'validate.required' ||
+                propName == 'required') {
+              effectiveRequired = boolState;
+            }
+          }
+        }
+      }
+    }
+
+    final isVisible =
+        parentVisible &&
+        node.type != 'hidden' &&
+        !effectiveHidden &&
+        node.conditional.isVisible(
+          typedRootData,
+          row: typedRowData,
+          evaluator: validator.expressionEvaluator,
+        );
+    return (
+      isVisible: isVisible,
+      isDisabled: effectiveDisabled,
+      isRequired: effectiveRequired,
+    );
+  }
+
+  List<Map<String, Object?>>? _recomputeGridRows({
+    required FormioComponentSchema grid,
+    required List<Object?> rawRows,
+    required Map<String, Object?> rawRootSnapshot,
+    required Map<String, Object?> typedRootData,
+  }) {
+    var anyRowChanged = false;
+    final nextRows = <Map<String, Object?>>[];
+    for (final item in rawRows) {
+      if (item is! Map) continue;
+      final rowMap = item.map(
+        (k, v) => MapEntry<String, Object?>(k.toString(), v),
+      );
+      final updated = _evaluateGridRowValues(
+        grid: grid,
+        rawRow: rowMap,
+        rawRootSnapshot: rawRootSnapshot,
+        typedRootData: typedRootData,
+      );
+      if (updated != null) {
+        nextRows.add(updated);
+        anyRowChanged = true;
+      } else {
+        nextRows.add(rowMap);
+      }
+    }
+    return anyRowChanged ? nextRows : null;
+  }
+
+  Map<String, Object?>? _evaluateGridRowValues({
+    required FormioComponentSchema grid,
+    required Map<String, Object?> rawRow,
+    required Map<String, Object?> rawRootSnapshot,
+    required Map<String, Object?> typedRootData,
+  }) {
+    final leaves = grid.repeatingRowInputs;
+    if (leaves.isEmpty) return null;
+
+    final working = Map<String, Object?>.of(rawRow);
+    var anyChanged = false;
+
+    const maxRowPasses = 2;
+    for (var pass = 0; pass < maxRowPasses; pass++) {
+      var passChanged = false;
+      final cellStates = _evaluateAllGridCellsInRow(
+        grid: grid,
+        typedRootData: typedRootData,
+        rowData: working,
+        effectiveReadOnly: readOnly,
+      );
+      final sanitized = <String, Object?>{
+        for (final e in working.entries)
+          if (!leaves.any(
+            (c) =>
+                c.key == e.key &&
+                c.clearOnHide &&
+                !(cellStates[c]?.isVisible ?? true),
+          ))
+            e.key: e.value,
+      };
+      final typedRow = _typeGridRowNumbers(grid, sanitized);
+
+      for (final child in leaves) {
+        final isVis = cellStates[child]?.isVisible ?? true;
+        if (!isVis) continue;
+
+        Object? nextCellValue;
+        var hasComputedValue = false;
+
+        if (child.logicRules.isNotEmpty) {
+          for (final rule in child.logicRules) {
+            final triggerRaw = rule['trigger'];
+            if (triggerRaw is! Map) continue;
+            final triggerType = (triggerRaw['type']?.toString() ?? '')
+                .trim()
+                .toLowerCase();
+            final actionsRaw = rule['actions'];
+            final actions = actionsRaw is List ? actionsRaw : const <Object?>[];
+
+            var triggered = false;
+            if (triggerType == 'javascript') {
+              final js = triggerRaw['javascript']?.toString() ?? '';
+              if (js.trim().isNotEmpty) {
+                triggered = JsonLogicEvaluator.isTruthy(
+                  _safeLogicTriggerJs(js, typedRootData, row: typedRow),
+                );
+              }
+            } else if (triggerType == 'simple') {
+              final simple = triggerRaw['simple'];
+              if (simple is Map) {
+                final cond = FormioConditionalRule(
+                  show: simple['show'] != false,
+                  whenField: simple['when']?.toString(),
+                  equalsValue: simple['eq']?.toString(),
+                );
+                triggered = cond.isVisible(
+                  typedRootData,
+                  row: typedRow,
+                  evaluator: validator.expressionEvaluator,
+                );
+              }
+            } else if (triggerType == 'json') {
+              final Object? jsonRule = triggerRaw['json'];
+              if (jsonRule != null) {
+                final jsonRes = _safeLogicJson(
+                  jsonRule,
+                  typedRootData,
+                  row: typedRow,
+                );
+                triggered = JsonLogicEvaluator.isTruthy(jsonRes);
+                if (actions.isEmpty &&
+                    child.calculateValue == null &&
+                    jsonRes != null &&
+                    jsonRes is! bool) {
+                  nextCellValue = _quantizeCalculatedValue(child, jsonRes);
+                  hasComputedValue = true;
+                }
+              }
+            }
+
+            if (triggered) {
+              for (final act in actions) {
+                if (act is! Map) continue;
+                final actType = (act['type']?.toString() ?? '')
+                    .trim()
+                    .toLowerCase();
+                if (actType == 'value') {
+                  final valScript = act['value']?.toString() ?? '';
+                  if (valScript.trim().isNotEmpty) {
+                    final actOutcome = _safeCalculation(
+                      valScript,
+                      typedRootData,
+                      row: typedRow,
+                    );
+                    if (actOutcome.succeeded) {
+                      nextCellValue = actOutcome.value != null
+                          ? _quantizeCalculatedValue(child, actOutcome.value!)
+                          : null;
+                      hasComputedValue = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (child.calculateValue != null) {
+          final calcOutcome = _safeCalculation(
+            child.calculateValue!,
+            typedRootData,
+            row: typedRow,
+          );
+          if (calcOutcome.succeeded) {
+            nextCellValue = calcOutcome.value != null
+                ? _quantizeCalculatedValue(child, calcOutcome.value!)
+                : null;
+            hasComputedValue = true;
+          }
+        }
+
+        if (hasComputedValue && working[child.key] != nextCellValue) {
+          working[child.key] = nextCellValue;
+          typedRow[child.key] =
+              (child.type == 'number' || child.type == 'currency')
+              ? (FormioDecimal.tryParse(nextCellValue) ?? nextCellValue)
+              : nextCellValue;
+          passChanged = true;
+          anyChanged = true;
+        }
+      }
+
+      if (!passChanged) break;
+    }
+
+    return anyChanged ? working : null;
   }
 
   /// Returns [data] with `number` and `currency` values (both at the root level
@@ -2353,8 +3145,7 @@ class FormioController extends ChangeNotifier {
         }
       } else if ((comp?.isRepeatingGrid ?? false) && entry.value is List) {
         final childTypes = <String, String>{
-          for (final child in comp!.components)
-            if (child.key.isNotEmpty) child.key: child.type,
+          for (final child in comp!.repeatingRowInputs) child.key: child.type,
         };
         final rawRows = entry.value! as List<Object?>;
         typed[entry.key] = rawRows
@@ -2380,26 +3171,15 @@ class FormioController extends ChangeNotifier {
 
   /// Quantizes calculated monetary and fixed-precision numeric results so the
   /// stored submission value matches the displayed value exactly (for example
-  /// VAT `562.725` becomes `562.73` under the ZATCA `SAR` preset).
+  /// VAT `562.725` becomes `562.73` under commercial rounding and `562.72` under
+  /// banker's rounding), honoring per-field `roundingMode` and
+  /// [defaultRoundingMode].
   Object _quantizeCalculatedValue(FormioComponentSchema node, Object computed) {
-    final isCurrency = node.type == 'currency';
-    final isFixedNumber = node.type == 'number' && node.decimalLimit != null;
-    if (!isCurrency && !isFixedNumber) return computed;
-    final decimal = FormioDecimal.tryParse(computed);
-    if (decimal == null) return computed;
-    if (isCurrency) {
-      final preset = FormioCurrencyPreset.fromCode(
-        node.currencyCode,
-        overrideDecimalDigits: node.decimalLimit,
-      );
-      return decimal.format(
-        decimalDigits: preset.decimalDigits,
-        roundingMode: preset.roundingMode,
-      );
-    }
-    final digits = node.decimalLimit!;
-    if (digits == 0) return decimal.round(decimalDigits: 0).toJsonValue();
-    return decimal.format(decimalDigits: digits);
+    return node.quantizeComputedValue(
+      computed,
+      fallbackRoundingMode: _defaultRoundingMode,
+      fallbackCurrencyCode: _defaultCurrencyCode,
+    );
   }
 
   static final RegExp _remoteTemplateTokenRegex = RegExp(

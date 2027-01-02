@@ -23,12 +23,16 @@ abstract final class DemoSchemas {
         'يظهر تلقائياً عبر JSONLogic عند اختيار منشأة تجارية.',
     'Financial Calculation (Exact FormioDecimal)':
         'الحسابات المالية الدقيقة (FormioDecimal)',
-    'Unit Price (SAR)': 'سعر الوحدة (ريال سعودي)',
+    'Unit Price': 'سعر الوحدة',
+    'No "currency" in the schema: follows the form default (currency chip).': 'لا يوجد "currency" في الـ schema: يتبع عملة النموذج الافتراضية (زر العملة).',
+    'VAT 15% of 3,751.50 = 562.725 is a rounding tie: commercial 562.73 · half-even 562.72 · truncate 562.72': 'ضريبة 15% من 3,751.50 = 562.725 (حالة تعادل): تجاري 562.73 · مصرفي 562.72 · قطع 562.72',
+    'Wallet policy: extra digits are truncated, never rounded up.':
+        'سياسة المحافظ: تُقطع الخانات الزائدة ولا تُقرَّب للأعلى.',
     'Quantity': 'الكمية',
     'Shipping Weight (kg)': 'وزن الشحنة (كجم)',
-    'Subtotal (SAR)': 'الإجمالي قبل الضريبة (SAR)',
-    'VAT 15% (SAR)': 'ضريبة القيمة المضافة 15% (SAR)',
-    'Grand Total (SAR)': 'الإجمالي شامل الضريبة (SAR)',
+    'Subtotal': 'الإجمالي قبل الضريبة',
+    'VAT 15%': 'ضريبة القيمة المضافة 15%',
+    'Grand Total': 'الإجمالي شامل الضريبة',
     'Delivery Schedule (UTC -> Asia/Riyadh)':
         'موعد التسليم (يُحفظ UTC ويُعرض بتوقيت الرياض)',
     'Urgent Priority Approval': 'اعتماد أولوية عاجلة',
@@ -50,8 +54,8 @@ abstract final class DemoSchemas {
     'Phone Number': 'رقم الجوال',
     'Job Title': 'المسمى الوظيفي',
     'Monthly Base Salary (SAR)': 'الراتب الأساسي الشهري (SAR)',
-    'Libyan Branch Wallet Limit (LYD - 3 Decimals)':
-        'سقف محفظة فرع ليبيا (دينار ليبي - 3 خانات عشرية)',
+    'Regional Spendable Wallet Limit (KWD - 3 Decimals)':
+        'سقف محفظة البدلات الإقليمية (دينار كويتي - 3 خانات عشرية)',
     'Workspace Readiness Survey': 'استبيان جاهزية بيئة العمل',
     'Laptop & Security Token Issued': 'استلام الحاسب ومفتاح الأمان',
     'VPN & Cloud Access Verified': 'تفعيل الشبكة الآمنة والصلاحيات',
@@ -309,8 +313,8 @@ abstract final class DemoSchemas {
                     <String, Object?>{
                       'type': 'currency',
                       'key': 'unitPrice',
-                      'label': 'Unit Price (SAR)',
-                      'currency': 'SAR',
+                      'label': 'Unit Price',
+                      'description': 'No "currency" in the schema: follows the form default (currency chip).',
                       'defaultValue': '1250.50',
                       'validate': <String, Object?>{'required': true, 'min': 1},
                     },
@@ -357,8 +361,7 @@ abstract final class DemoSchemas {
                     <String, Object?>{
                       'type': 'currency',
                       'key': 'subtotal',
-                      'label': 'Subtotal (SAR)',
-                      'currency': 'SAR',
+                      'label': 'Subtotal',
                       'disabled': true,
                       'calculateValue':
                           'value = data.unitPrice * data.quantity;',
@@ -371,9 +374,9 @@ abstract final class DemoSchemas {
                     <String, Object?>{
                       'type': 'currency',
                       'key': 'vatAmount',
-                      'label': 'VAT 15% (SAR)',
-                      'currency': 'SAR',
+                      'label': 'VAT 15%',
                       'disabled': true,
+                      'description': 'VAT 15% of 3,751.50 = 562.725 is a rounding tie: commercial 562.73 · half-even 562.72 · truncate 562.72',
                       'calculateValue': 'value = data.subtotal * 0.15;',
                     },
                   ],
@@ -384,8 +387,7 @@ abstract final class DemoSchemas {
                     <String, Object?>{
                       'type': 'currency',
                       'key': 'grandTotal',
-                      'label': 'Grand Total (SAR)',
-                      'currency': 'SAR',
+                      'label': 'Grand Total',
                       'disabled': true,
                       'calculateValue':
                           'value = data.subtotal + data.vatAmount;',
@@ -546,9 +548,11 @@ abstract final class DemoSchemas {
             },
             <String, Object?>{
               'type': 'currency',
-              'key': 'branchLimitLyd',
-              'label': 'Libyan Branch Wallet Limit (LYD - 3 Decimals)',
-              'currency': 'LYD',
+              'key': 'regionalWalletKwd',
+              'label': 'Regional Spendable Wallet Limit (KWD - 3 Decimals)',
+              'currency': 'KWD',
+              'roundingMode': 'downwardTruncation',
+              'description': 'Wallet policy: extra digits are truncated, never rounded up.',
               'defaultValue': '1500.759',
             },
           ],

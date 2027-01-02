@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../controller/formio_controller.dart';
 import '../controller/formio_field_state.dart';
+import '../core/formio_rounding_mode.dart';
 import '../core/formio_timezone.dart';
 import '../engine/formio_custom_function.dart';
 import '../engine/formio_file_adapter.dart';
@@ -55,6 +56,8 @@ class FormioForm extends StatefulWidget {
     this.fileAdapter,
     this.customFunctions = const <String, FormioCustomFunction>{},
     this.decimalSerialization = FormioDecimalSerialization.exactString,
+    this.defaultRoundingMode,
+    this.defaultCurrencyCode,
     this.showDefaultSubmitButton = false,
     this.onChanged,
     this.onDraftChanged,
@@ -83,6 +86,8 @@ class FormioForm extends StatefulWidget {
     this.fileAdapter,
     this.customFunctions = const <String, FormioCustomFunction>{},
     this.decimalSerialization = FormioDecimalSerialization.exactString,
+    this.defaultRoundingMode,
+    this.defaultCurrencyCode,
     this.showDefaultSubmitButton = false,
     this.onChanged,
     this.onDraftChanged,
@@ -146,6 +151,19 @@ class FormioForm extends StatefulWidget {
   /// [controller] is omitted.
   final FormioDecimalSerialization decimalSerialization;
 
+  /// Form-level rounding policy applied to `currency` components and
+  /// fixed-decimal `number` components without their own `"roundingMode"` when
+  /// [controller] is omitted (commercial [FormioRoundingMode.awayFromZero] when
+  /// `null`). With an external [controller], set
+  /// `FormioController.defaultRoundingMode` instead.
+  final FormioRoundingMode? defaultRoundingMode;
+
+  /// Form-level ISO 4217 currency code used by every `currency` component that
+  /// does not declare its own `"currency"` (falls back to `SAR` when `null`)
+  /// when [controller] is omitted. With an external [controller], set
+  /// `FormioController.defaultCurrencyCode` instead.
+  final String? defaultCurrencyCode;
+
   /// Whether to append a localized submit button when the schema omits one.
   final bool showDefaultSubmitButton;
 
@@ -198,6 +216,8 @@ class _FormioFormState extends State<FormioForm> {
       _internalController = _createInternalController();
     } else if (widget.controller == null && _internalController != null) {
       _internalController!.decimalSerialization = widget.decimalSerialization;
+      _internalController!.defaultRoundingMode = widget.defaultRoundingMode;
+      _internalController!.defaultCurrencyCode = widget.defaultCurrencyCode;
       if (widget.schema != null && widget.schema != oldWidget.schema) {
         _internalController!.updateSchema(widget.schema!);
       }
@@ -240,6 +260,8 @@ class _FormioFormState extends State<FormioForm> {
       networkHeaders: widget.networkHeaders,
       customFunctions: widget.customFunctions,
       decimalSerialization: widget.decimalSerialization,
+      defaultRoundingMode: widget.defaultRoundingMode,
+      defaultCurrencyCode: widget.defaultCurrencyCode,
       onChanged: widget.onChanged,
       onDraftChanged: widget.onDraftChanged,
     );

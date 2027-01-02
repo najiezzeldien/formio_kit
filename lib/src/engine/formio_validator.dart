@@ -46,13 +46,15 @@ class FormioValidator {
     return compiled;
   }
 
-  /// Validates [value] for [component] within full form [data] and returns a
-  /// localized error message, or `null` when valid.
+  /// Validates [value] for [component] within full form [data] (and optional
+  /// repeating-grid [row] context) and returns a localized error message, or
+  /// `null` when valid.
   String? validate({
     required FormioComponentSchema component,
     required Object? value,
     required Map<String, Object?> data,
     required FormioLocalizations localizations,
+    Map<String, Object?>? row,
     bool? isDisabledOverride,
     bool? isHiddenOverride,
     bool? isRequiredOverride,
@@ -83,6 +85,7 @@ class FormioValidator {
         component: component,
         value: value,
         data: data,
+        row: row,
         fieldLabel: fieldLabel,
         localizations: localizations,
       );
@@ -194,6 +197,7 @@ class FormioValidator {
       component: component,
       value: value,
       data: data,
+      row: row,
       fieldLabel: fieldLabel,
       localizations: localizations,
     );
@@ -205,12 +209,21 @@ class FormioValidator {
     required Map<String, Object?> data,
     required String fieldLabel,
     required FormioLocalizations localizations,
+    Map<String, Object?>? row,
   }) {
     final rules = component.validation;
+    final effectiveRow = row ?? data;
+    final effectiveInput =
+        (component.type == 'number' || component.type == 'currency')
+        ? (FormioDecimal.tryParse(value) ?? value)
+        : value;
     if (rules.jsonLogic != null) {
       final result = jsonLogic.evaluate(rules.jsonLogic, <String, Object?>{
         'data': data,
-        'input': value,
+        'row': effectiveRow,
+        'input': effectiveInput,
+        ...data,
+        ...?row,
       });
       if (result is String && result.trim().isNotEmpty) {
         return result.trim();
@@ -227,7 +240,12 @@ class FormioValidator {
     if (rules.customExpression != null) {
       final result = expressionEvaluator.evaluateAssignment(
         rules.customExpression!,
-        <String, Object?>{'data': data, 'input': value, 'valid': true},
+        <String, Object?>{
+          'data': data,
+          'row': effectiveRow,
+          'input': effectiveInput,
+          'valid': true,
+        },
         targetVariable: 'valid',
       );
       if (result is String && result.trim().isNotEmpty) {

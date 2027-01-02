@@ -71,10 +71,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Decimals: Numbers Only'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Payload: data'));
     await tester.tap(find.text('Payload: data'));
     await tester.pumpAndSettle();
     expect(find.text('Payload: Form.io Envelope'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('PATCH: includeNulls'));
     await tester.tap(find.text('PATCH: includeNulls'));
     await tester.pumpAndSettle();
 
@@ -85,6 +87,7 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text('Simulate HTTP 422'));
     await tester.tap(find.text('Simulate HTTP 422'));
     await tester.pumpAndSettle();
     expect(
@@ -97,6 +100,75 @@ void main() {
     await tester.tap(find.text('Read-only preview'));
     await tester.pumpAndSettle();
     expect(find.text('Signed_Vendor_Quotation_2026.pdf'), findsOneWidget);
+  });
+
+  testWidgets('rounding-policy chip recalculates VAT live across all three '
+      'legal modes and localizes to Arabic', (tester) async {
+    await bootStudio(tester);
+
+    // Commercial (ZATCA / tax-invoice) rounding is the default.
+    expect(find.text('Rounding: Commercial'), findsOneWidget);
+    expect(find.text('562.73'), findsOneWidget);
+    expect(find.text('4314.23'), findsOneWidget);
+
+    // Half-even (banker's): 562.725 is a tie and rounds to the even digit.
+    await tester.tap(find.text('Rounding: Commercial'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rounding: Half-even'), findsOneWidget);
+    expect(find.text('562.72'), findsOneWidget);
+    expect(find.text('4314.22'), findsOneWidget);
+
+    // Truncation: excess digits are discarded toward zero.
+    await tester.tap(find.text('Rounding: Half-even'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rounding: Truncate'), findsOneWidget);
+    expect(find.text('562.72'), findsOneWidget);
+
+    // Back to commercial.
+    await tester.tap(find.text('Rounding: Truncate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rounding: Commercial'), findsOneWidget);
+    expect(find.text('562.73'), findsOneWidget);
+
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(find.text('التقريب: تجاري'), findsOneWidget);
+  });
+
+  testWidgets('currency chip switches the form-wide default currency live '
+      'and localizes to Arabic', (tester) async {
+    await bootStudio(tester);
+
+    // Schema fields without a "currency" fall back to SAR (2 decimals).
+    expect(find.text('Currency: SAR'), findsOneWidget);
+    expect(find.text('562.73'), findsOneWidget);
+
+    await tester.tap(find.text('Currency: SAR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Currency: USD'), findsOneWidget);
+    expect(find.text('562.73'), findsOneWidget);
+
+    // Kuwaiti dinar uses 3 decimals (ISO 4217): 562.725 is exact, no tie.
+    await tester.tap(find.text('Currency: USD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Currency: KWD'), findsOneWidget);
+    expect(find.text('562.725'), findsOneWidget);
+    expect(find.text('4314.225'), findsOneWidget);
+
+    // Japanese yen has no minor unit.
+    await tester.tap(find.text('Currency: KWD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Currency: JPY'), findsOneWidget);
+    expect(find.text('563'), findsWidgets);
+
+    await tester.tap(find.text('Currency: JPY'));
+    await tester.pumpAndSettle();
+    expect(find.text('Currency: SAR'), findsOneWidget);
+    expect(find.text('562.73'), findsOneWidget);
+
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(find.text('العملة: SAR'), findsOneWidget);
   });
 
   testWidgets('every studio tab renders its showcase and theme toggles', (

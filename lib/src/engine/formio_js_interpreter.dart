@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../core/formio_currency_preset.dart';
 import '../core/formio_decimal.dart';
 import '../core/formio_rounding_mode.dart';
 import '../core/formio_tafqeet.dart';
@@ -41,10 +42,16 @@ class FormioJsInterpreter {
   /// Executes a multi-statement Form.io script against [context] and returns
   /// the final `return` value, the assigned [targetVariable], or the last
   /// evaluated expression.
+  ///
+  /// [defaultRoundingMode] and [defaultCurrencyCode] are the form-level
+  /// policies used by `toFixed(digits)` and `tafqeet(amount)` when a call does
+  /// not name its own rounding mode or currency.
   Object? executeProgram(
     String source,
     Map<String, Object?> context, {
     String? targetVariable,
+    FormioRoundingMode? defaultRoundingMode,
+    String? defaultCurrencyCode,
   }) {
     final trimmed = source.trim();
     if (trimmed.isEmpty) return null;
@@ -55,6 +62,8 @@ class FormioJsInterpreter {
       maxSteps: maxSteps,
       maxCallDepth: maxCallDepth,
       customFunctions: customFunctions,
+      defaultRoundingMode: defaultRoundingMode,
+      defaultCurrencyCode: defaultCurrencyCode,
     );
 
     final outcome = runner.execBlock(
@@ -1286,11 +1295,15 @@ class _JsRunner {
     required this.maxSteps,
     required this.maxCallDepth,
     required this.customFunctions,
+    this.defaultRoundingMode,
+    this.defaultCurrencyCode,
   });
 
   final int maxSteps;
   final int maxCallDepth;
   final Map<String, FormioCustomFunction> customFunctions;
+  final FormioRoundingMode? defaultRoundingMode;
+  final String? defaultCurrencyCode;
 
   int _steps = 0;
   int _depth = 0;
@@ -1830,12 +1843,19 @@ class _JsRunner {
         return DateTime.now().toIso8601String();
       case 'tafqeet' || 'amountInWords':
         if (args.isEmpty) return '';
-        final currency = args.length > 1 ? args[1]?.toString() : 'SAR';
+        final currency =
+            FormioCurrencyPreset.normalizeCode(
+              args.length > 1 ? args[1]?.toString() : null,
+            ) ??
+            defaultCurrencyCode;
         final locale = args.length > 2 ? (args[2]?.toString() ?? 'ar') : 'ar';
         return FormioTafqeet.format(
           args[0],
           currencyCode: currency,
           locale: locale,
+          roundingMode:
+              (args.length > 3 ? FormioRoundingMode.tryParse(args[3]) : null) ??
+              defaultRoundingMode,
         );
       default:
         return null;
@@ -1872,7 +1892,11 @@ class _JsRunner {
         final digits = args.isNotEmpty
             ? (FormioDecimal.tryParse(args[0])?.toSafeInt() ?? 0).clamp(0, 20)
             : 0;
-        return dec.format(decimalDigits: digits);
+        final mode =
+            (args.length > 1 ? FormioRoundingMode.tryParse(args[1]) : null) ??
+            defaultRoundingMode ??
+            FormioRoundingMode.awayFromZero;
+        return dec.format(decimalDigits: digits, roundingMode: mode);
       }
       if (name == 'toString') {
         return dec?.format() ?? target.toString();
