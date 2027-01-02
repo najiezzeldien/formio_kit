@@ -666,40 +666,43 @@ void main() {
       },
     );
 
-    test('Tafqeet spells GCC, MENA, and global ISO 4217 currencies accurately', () {
-      expect(
-        FormioTafqeet.format('1250.500', currencyCode: 'KWD', locale: 'ar'),
-        'فقط ألف ومائتان وخمسون ديناراً كويتياً وخمسمائة فلس لا غير',
-      );
-      expect(
-        FormioTafqeet.format('1250.500', currencyCode: 'KWD', locale: 'en'),
-        'One Thousand Two Hundred Fifty Kuwaiti Dinars and Five Hundred Fils Only',
-      );
-      expect(
-        FormioTafqeet.format('10.05', currencyCode: 'OMR', locale: 'ar'),
-        'فقط عشرة ريالات عمانية وخمسون بيسة لا غير',
-      );
-      expect(
-        FormioTafqeet.format('25.75', currencyCode: 'AED', locale: 'ar'),
-        'فقط خمسة وعشرون درهماً إماراتياً وخمسة وسبعون فلساً لا غير',
-      );
-      expect(
-        FormioTafqeet.format('1235', currencyCode: 'JPY', locale: 'ar'),
-        'فقط ألف ومائتان وخمسة وثلاثون يناً يابانياً لا غير',
-      );
-      expect(
-        FormioTafqeet.format('1235', currencyCode: 'JPY', locale: 'en'),
-        'One Thousand Two Hundred Thirty-Five Japanese Yen Only',
-      );
-      expect(
-        FormioTafqeet.format('1.01', currencyCode: 'GBP', locale: 'en'),
-        'One British Pound and One Penny Only',
-      );
-      expect(
-        FormioTafqeet.format('2.25', currencyCode: 'GBP', locale: 'en'),
-        'Two British Pounds and Twenty-Five Pence Only',
-      );
-    });
+    test(
+      'Tafqeet spells GCC, MENA, and global ISO 4217 currencies accurately',
+      () {
+        expect(
+          FormioTafqeet.format('1250.500', currencyCode: 'KWD', locale: 'ar'),
+          'فقط ألف ومائتان وخمسون ديناراً كويتياً وخمسمائة فلس لا غير',
+        );
+        expect(
+          FormioTafqeet.format('1250.500', currencyCode: 'KWD', locale: 'en'),
+          'One Thousand Two Hundred Fifty Kuwaiti Dinars and Five Hundred Fils Only',
+        );
+        expect(
+          FormioTafqeet.format('10.05', currencyCode: 'OMR', locale: 'ar'),
+          'فقط عشرة ريالات عمانية وخمسون بيسة لا غير',
+        );
+        expect(
+          FormioTafqeet.format('25.75', currencyCode: 'AED', locale: 'ar'),
+          'فقط خمسة وعشرون درهماً إماراتياً وخمسة وسبعون فلساً لا غير',
+        );
+        expect(
+          FormioTafqeet.format('1235', currencyCode: 'JPY', locale: 'ar'),
+          'فقط ألف ومائتان وخمسة وثلاثون يناً يابانياً لا غير',
+        );
+        expect(
+          FormioTafqeet.format('1235', currencyCode: 'JPY', locale: 'en'),
+          'One Thousand Two Hundred Thirty-Five Japanese Yen Only',
+        );
+        expect(
+          FormioTafqeet.format('1.01', currencyCode: 'GBP', locale: 'en'),
+          'One British Pound and One Penny Only',
+        );
+        expect(
+          FormioTafqeet.format('2.25', currencyCode: 'GBP', locale: 'en'),
+          'Two British Pounds and Twenty-Five Pence Only',
+        );
+      },
+    );
   });
 
   group('Widgets honor the rounding policy', () {
