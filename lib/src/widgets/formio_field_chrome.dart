@@ -41,7 +41,7 @@ class FormioFieldChrome extends StatelessWidget {
         component.label.trim().isNotEmpty;
     final labelStyle = formTheme.effectiveLabelTextStyle(context);
 
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -53,11 +53,13 @@ class FormioFieldChrome extends StatelessWidget {
               if (isRequiredOverride ??
                   component.validation.required) ...<Widget>[
                 const SizedBox(width: 4),
-                Text(
-                  '*',
-                  style: labelStyle.copyWith(
-                    color: formTheme.resolveRequiredIndicatorColor(context),
-                    fontWeight: FontWeight.w700,
+                ExcludeSemantics(
+                  child: Text(
+                    '*',
+                    style: labelStyle.copyWith(
+                      color: formTheme.resolveRequiredIndicatorColor(context),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -69,6 +71,7 @@ class FormioFieldChrome extends StatelessWidget {
                   child: Icon(
                     Icons.info_outline_rounded,
                     size: 16,
+                    semanticLabel: component.tooltip,
                     color: materialTheme.colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -87,25 +90,39 @@ class FormioFieldChrome extends StatelessWidget {
         ],
         if (errorText != null && errorText!.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: 5),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Icon(
-                Icons.error_outline_rounded,
-                size: 15,
-                color: formTheme.resolveErrorColor(context),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  errorText!,
-                  style: formTheme.effectiveErrorTextStyle(context),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 15,
+                    color: formTheme.resolveErrorColor(context),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    errorText!,
+                    style: formTheme.effectiveErrorTextStyle(context),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ],
+    );
+
+    if (component.key.isEmpty) {
+      return content;
+    }
+    return Semantics(
+      identifier: 'formio_field_${component.key}',
+      child: content,
     );
   }
 }

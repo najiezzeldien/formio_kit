@@ -43,7 +43,7 @@ Add `formio_kit` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  formio_kit: ^1.3.0
+  formio_kit: ^1.3.1
 ```
 
 Register `FormioLocalizationsDelegate.delegate` in your `MaterialApp` to unlock automatic `en` / `ar` (and custom locale) translations:
@@ -505,6 +505,29 @@ Every row of a repeating grid is evaluated with `row` (the current row) and `dat
 * New rows (`Add another`) start from component defaults and compute their calculated columns immediately (`controller.createDefaultGridRow(grid)`).
 * Custom builders can read per-cell state in one `O(rows × columns)` pass with `controller.resolveGridRowStates(grid, rows)`.
 
+### 14. Accessibility (`ARIA` / `VoiceOver` / `TalkBack`) & AI Browser Agents (`FormioSemanticsScope`)
+
+Every built-in `formio_kit` input exposes rich native semantics across **iOS VoiceOver / XCUITest**, **Android TalkBack / UIAutomator**, and **Flutter Web / WebAssembly (`Skwasm` & `CanvasKit`) DOM `ARIA` trees**:
+
+* Deterministic field identifiers (`formio_field_<key>`), explicit input labels, `aria-required` (`isRequired`), `aria-invalid` (`SemanticsValidationResult.invalid`), and `aria-live` (`liveRegion`) error announcements.
+* `aria-expanded` (`expanded`) on `Choices.js`-style `select` triggers, `selected` states on dropdown options and `Wizard` step chips, and distinct labeled clear (`×`) / remove actions.
+
+On Flutter Web (`--wasm`), Flutter defers mounting `<flt-semantics>` DOM nodes behind `<flt-semantics-placeholder>` until activated. For assistive portals, **AI browser agents**, or Playwright/Selenium E2E suites that need the full `ARIA` tree from **frame zero** with automatic zero-leak `SemanticsHandle` disposal on unmount:
+
+```dart
+// 1. Per-form or per-viewer eager semantics (zero overhead when false):
+FormioForm(
+  schema: schema,
+  eagerSemantics: FormioSemanticsScope.isRequestedByUri(), // true on ?a11y=1 or ?semantics=true
+);
+
+// 2. Or wrap an entire subtree / MaterialApp home with live toggle support:
+FormioSemanticsScope(
+  enabled: eagerA11yEnabled,
+  child: MyEnterprisePortal(),
+);
+```
+
 ---
 
 ## Supported Form.io Components & Features
@@ -524,7 +547,8 @@ Every row of a repeating grid is evaluated with `row` (the current row) and `dat
 
 Try the live **Flutter WebAssembly (`--wasm`)** studio directly in your browser without installing anything:
 
-* **Live Interactive Demo**: [najiezzeldien.github.io/formio_kit](https://najiezzeldien.github.io/formio_kit/)
+* **Live Interactive Demo (Default Lazy Canvas)**: [najiezzeldien.github.io/formio_kit](https://najiezzeldien.github.io/formio_kit/)
+* **Live Interactive Demo (Eager `ARIA` / `Semantics` Tree for Screen Readers & AI Agents)**: [najiezzeldien.github.io/formio_kit/?a11y=1](https://najiezzeldien.github.io/formio_kit/?a11y=1)
 
 Or run the bilingual (`AR` RTL / `EN` LTR, booting in English `LTR` by default) studio locally from [`example/`](https://github.com/najiezzeldien/formio_kit/tree/main/example) — covering the enterprise form, multi-step wizard, custom component registry, and read-only viewer with a live JSON playground:
 

@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:formio_kit/formio_kit.dart';
 import 'package:formio_kit_example/main.dart';
@@ -170,6 +171,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('العملة: SAR'), findsOneWidget);
   });
+
+  testWidgets(
+    '?a11y=1 query flag eagerly activates ARIA semantics on boot and AppBar toggle releases handle cleanly',
+    semanticsEnabled: false,
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(1000, 3000)
+        ..devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      // Default boot leaves lazy semantics mode active (zero eager handle).
+      await tester.pumpWidget(
+        FormioShowcaseApp(
+          initialUri: Uri.parse('https://najiezzeldien.github.io/formio_kit/'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
+
+      // Booting with ?a11y=1 eagerly activates the full ARIA / Semantics tree.
+      await tester.pumpWidget(
+        FormioShowcaseApp(
+          key: const ValueKey<String>('a11y_boot'),
+          initialUri: Uri.parse(
+            'https://najiezzeldien.github.io/formio_kit/?a11y=1',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(SemanticsBinding.instance.semanticsEnabled, isTrue);
+      expect(
+        find.byTooltip('Eager ARIA / Semantics tree: ON (?a11y=1)'),
+        findsOneWidget,
+      );
+
+      // Tapping the AppBar accessibility toggle releases the handle cleanly.
+      await tester.tap(
+        find.byTooltip('Eager ARIA / Semantics tree: ON (?a11y=1)'),
+      );
+      await tester.pumpAndSettle();
+      expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
+      expect(
+        find.byTooltip('Enable eager ARIA / Semantics tree (?a11y=1)'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('every studio tab renders its showcase and theme toggles', (
     tester,

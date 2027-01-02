@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsHandle;
 import 'package:material_ui/material_ui.dart';
 
 import '../controller/formio_controller.dart';
@@ -58,6 +59,7 @@ class FormioForm extends StatefulWidget {
     this.decimalSerialization = FormioDecimalSerialization.exactString,
     this.defaultRoundingMode,
     this.defaultCurrencyCode,
+    this.eagerSemantics = false,
     this.showDefaultSubmitButton = false,
     this.onChanged,
     this.onDraftChanged,
@@ -88,6 +90,7 @@ class FormioForm extends StatefulWidget {
     this.decimalSerialization = FormioDecimalSerialization.exactString,
     this.defaultRoundingMode,
     this.defaultCurrencyCode,
+    this.eagerSemantics = false,
     this.showDefaultSubmitButton = false,
     this.onChanged,
     this.onDraftChanged,
@@ -164,6 +167,15 @@ class FormioForm extends StatefulWidget {
   /// `FormioController.defaultCurrencyCode` instead.
   final String? defaultCurrencyCode;
 
+  /// Whether to eagerly acquire and hold an active [SemanticsHandle] for as
+  /// long as this form is mounted (automatically disposed on unmount).
+  ///
+  /// Useful on Flutter Web and WebAssembly (`Skwasm`) so screen readers, AI
+  /// browser agents, and E2E tests see the full DOM `ARIA` semantics tree from
+  /// frame zero without clicking `<flt-semantics-placeholder>`. Defaults to
+  /// `false` (Flutter's zero-overhead lazy semantics mode).
+  final bool eagerSemantics;
+
   /// Whether to append a localized submit button when the schema omits one.
   final bool showDefaultSubmitButton;
 
@@ -190,6 +202,7 @@ class FormioForm extends StatefulWidget {
 class _FormioFormState extends State<FormioForm> {
   FormioController? _internalController;
   FormioController? _attachedController;
+  SemanticsHandle? _semanticsHandle;
   final Map<int, GlobalKey> _slotKeys = <int, GlobalKey>{};
   FormioComponentSchema? _cachedDefaultSubmit;
 
@@ -203,6 +216,16 @@ class _FormioFormState extends State<FormioForm> {
       _internalController = _createInternalController();
     }
     _attach(_effectiveController);
+    _syncSemanticsHandle();
+  }
+
+  void _syncSemanticsHandle() {
+    if (widget.eagerSemantics) {
+      _semanticsHandle ??= WidgetsBinding.instance.ensureSemantics();
+    } else {
+      _semanticsHandle?.dispose();
+      _semanticsHandle = null;
+    }
   }
 
   @override
@@ -223,6 +246,9 @@ class _FormioFormState extends State<FormioForm> {
       }
     }
     _attach(_effectiveController);
+    if (oldWidget.eagerSemantics != widget.eagerSemantics) {
+      _syncSemanticsHandle();
+    }
   }
 
   void _attach(FormioController controller) {
@@ -269,6 +295,8 @@ class _FormioFormState extends State<FormioForm> {
 
   @override
   void dispose() {
+    _semanticsHandle?.dispose();
+    _semanticsHandle = null;
     _detach();
     _internalController?.dispose();
     _internalController = null;

@@ -20,6 +20,7 @@ import '../models/formio_viewer_field_data.dart';
 import '../theme/formio_style_scope.dart';
 import '../theme/formio_theme.dart';
 import '../theme/formio_theme_data.dart';
+import 'formio_semantics_scope.dart';
 
 /// Zero-latency read-only Form.io submission renderer.
 ///
@@ -43,6 +44,7 @@ class FormioSubmissionViewer extends StatelessWidget {
     this.showCurrencyInWords = false,
     this.defaultRoundingMode,
     this.defaultCurrencyCode,
+    this.eagerSemantics = false,
     this.padding = EdgeInsets.zero,
     this.optionOverrides = const <String, List<FormioSelectOption>>{},
     this.customFunctions = const <String, FormioCustomFunction>{},
@@ -66,6 +68,7 @@ class FormioSubmissionViewer extends StatelessWidget {
     bool showCurrencyInWords = false,
     FormioRoundingMode? defaultRoundingMode,
     String? defaultCurrencyCode,
+    bool eagerSemantics = false,
     EdgeInsetsGeometry padding = EdgeInsets.zero,
     Map<String, List<FormioSelectOption>> optionOverrides =
         const <String, List<FormioSelectOption>>{},
@@ -108,6 +111,7 @@ class FormioSubmissionViewer extends StatelessWidget {
       showCurrencyInWords: showCurrencyInWords,
       defaultRoundingMode: defaultRoundingMode,
       defaultCurrencyCode: defaultCurrencyCode,
+      eagerSemantics: eagerSemantics,
       padding: padding,
       optionOverrides: optionOverrides,
       customFunctions: customFunctions,
@@ -160,6 +164,11 @@ class FormioSubmissionViewer extends StatelessWidget {
   /// `FormioController.defaultCurrencyCode` so the read-only summary matches
   /// the editable form.
   final String? defaultCurrencyCode;
+
+  /// Whether to eagerly hold an active [FormioSemanticsScope] handle while this
+  /// viewer is mounted so Flutter Web / WebAssembly exposes the full DOM `ARIA`
+  /// semantics tree immediately without clicking `<flt-semantics-placeholder>`.
+  final bool eagerSemantics;
 
   /// Outer padding around the viewer container.
   final EdgeInsetsGeometry padding;
@@ -224,7 +233,7 @@ class FormioSubmissionViewer extends StatelessWidget {
           )
         : _collectFallbackEntries(unwrappedData, loc);
 
-    return FormioStyleScope(
+    final styled = FormioStyleScope(
       theme: effectiveTheme,
       provideFormioTheme: theme != null,
       child: _FormioViewerBody(
@@ -236,6 +245,9 @@ class FormioSubmissionViewer extends StatelessWidget {
         footerBuilder: footerBuilder,
       ),
     );
+    return eagerSemantics
+        ? FormioSemanticsScope(enabled: true, child: styled)
+        : styled;
   }
 
   static Map<String, Object?> _unwrapSubmissionEnvelope(

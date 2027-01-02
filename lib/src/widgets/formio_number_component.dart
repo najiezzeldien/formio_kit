@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsValidationResult;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -130,75 +131,87 @@ class _FormioNumberComponentState extends State<FormioNumberComponent> {
     final forceLtrBox =
         _hasLatinAffix(effectivePrefix) || _hasLatinAffix(effectiveSuffix);
 
-    final inputWidget = Directionality(
-      textDirection: forceLtrBox ? TextDirection.ltr : ambientDirection,
-      child: TextField(
-        controller: _textController,
-        focusNode: _effectiveFocusNode,
-        readOnly: isReadOnly,
-        canRequestFocus: !isReadOnly,
-        enableInteractiveSelection: !isReadOnly,
-        showCursor: !isReadOnly,
-        style: ctx.theme.effectiveInputTextStyle(
-          context,
-          isReadOnly: isReadOnly,
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: forceLtrBox
-            ? TextAlign.start
-            : (ambientDirection == TextDirection.rtl
-                  ? TextAlign.right
-                  : TextAlign.left),
-        keyboardType: TextInputType.numberWithOptions(
-          decimal: allowDecimals,
-          signed: true,
-        ),
-        textInputAction: TextInputAction.next,
-        onTapOutside: (_) => _effectiveFocusNode.unfocus(),
-        inputFormatters: <TextInputFormatter>[
-          const WesternDigitsInputFormatter(),
-          FilteringTextInputFormatter.allow(
-            RegExp(allowDecimals ? r'[-0-9.]' : r'[-0-9]'),
+    final hasError = ctx.fieldState.errorText != null;
+    final semanticLabel = comp.label.trim().isNotEmpty
+        ? comp.label.trim()
+        : null;
+    final inputWidget = Semantics(
+      label: semanticLabel,
+      isRequired: ctx.fieldState.isRequired,
+      validationResult: hasError
+          ? SemanticsValidationResult.invalid
+          : SemanticsValidationResult.none,
+      hint: ctx.fieldState.errorText,
+      child: Directionality(
+        textDirection: forceLtrBox ? TextDirection.ltr : ambientDirection,
+        child: TextField(
+          controller: _textController,
+          focusNode: _effectiveFocusNode,
+          readOnly: isReadOnly,
+          canRequestFocus: !isReadOnly,
+          enableInteractiveSelection: !isReadOnly,
+          showCursor: !isReadOnly,
+          style: ctx.theme.effectiveInputTextStyle(
+            context,
+            isReadOnly: isReadOnly,
           ),
-        ],
-        decoration: ctx.theme.buildInputDecoration(
-          context,
-          hintText: comp.placeholder,
-          prefixText: effectivePrefix,
-          prefixIconName: comp.prefixIconName,
-          suffixText: effectiveSuffix,
-          suffixIconName: comp.suffixIconName,
-          hasError: ctx.fieldState.errorText != null,
-          enabled: !isReadOnly,
-        ),
-        onChanged: (rawText) {
-          final trimmed = rawText.trim();
-          if (trimmed.isEmpty || trimmed == '-') {
-            ctx.onChanged(null);
-            return;
-          }
-          final parsed = FormioDecimal.tryParse(trimmed);
-          if (parsed == null) {
-            ctx.onChanged(trimmed);
-            return;
-          }
-          if (preset != null) {
-            final quantized = parsed.round(
-              decimalDigits: preset.decimalDigits,
-              roundingMode: preset.roundingMode,
-            );
-            ctx.onChanged(
-              quantized.format(
+          textDirection: TextDirection.ltr,
+          textAlign: forceLtrBox
+              ? TextAlign.start
+              : (ambientDirection == TextDirection.rtl
+                    ? TextAlign.right
+                    : TextAlign.left),
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: allowDecimals,
+            signed: true,
+          ),
+          textInputAction: TextInputAction.next,
+          onTapOutside: (_) => _effectiveFocusNode.unfocus(),
+          inputFormatters: <TextInputFormatter>[
+            const WesternDigitsInputFormatter(),
+            FilteringTextInputFormatter.allow(
+              RegExp(allowDecimals ? r'[-0-9.]' : r'[-0-9]'),
+            ),
+          ],
+          decoration: ctx.theme.buildInputDecoration(
+            context,
+            hintText: comp.placeholder,
+            prefixText: effectivePrefix,
+            prefixIconName: comp.prefixIconName,
+            suffixText: effectiveSuffix,
+            suffixIconName: comp.suffixIconName,
+            hasError: ctx.fieldState.errorText != null,
+            enabled: !isReadOnly,
+          ),
+          onChanged: (rawText) {
+            final trimmed = rawText.trim();
+            if (trimmed.isEmpty || trimmed == '-') {
+              ctx.onChanged(null);
+              return;
+            }
+            final parsed = FormioDecimal.tryParse(trimmed);
+            if (parsed == null) {
+              ctx.onChanged(trimmed);
+              return;
+            }
+            if (preset != null) {
+              final quantized = parsed.round(
                 decimalDigits: preset.decimalDigits,
                 roundingMode: preset.roundingMode,
-              ),
-            );
-          } else if (parsed.scale == 0) {
-            ctx.onChanged(parsed.toJsonValue());
-          } else {
-            ctx.onChanged(parsed.format());
-          }
-        },
+              );
+              ctx.onChanged(
+                quantized.format(
+                  decimalDigits: preset.decimalDigits,
+                  roundingMode: preset.roundingMode,
+                ),
+              );
+            } else if (parsed.scale == 0) {
+              ctx.onChanged(parsed.toJsonValue());
+            } else {
+              ctx.onChanged(parsed.format());
+            }
+          },
+        ),
       ),
     );
 

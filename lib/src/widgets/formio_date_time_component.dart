@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/semantics.dart' show SemanticsValidationResult;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/formio_timezone.dart';
@@ -60,74 +61,109 @@ class FormioDateTimeComponent extends StatelessWidget {
         ? activeError
         : (isReadOnly ? inactiveBorder : restingBorder);
 
-    final box = Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(theme.inputBorderRadius),
-        onTap: isReadOnly ? null : () => _pickValue(context),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          decoration: BoxDecoration(
-            color: isReadOnly ? inactiveFill : editableFill,
-            borderRadius: BorderRadius.circular(theme.inputBorderRadius),
-            border: Border.all(color: borderColor, width: hasError ? 1.4 : 1.0),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Expanded(
-                  child: Padding(
-                    padding: theme.contentPadding,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        formatted.isEmpty ? placeholder : formatted,
-                        textDirection: TextDirection.ltr,
-                        style: formatted.isEmpty
-                            ? theme.effectiveHintTextStyle(context)
-                            : theme.effectiveInputTextStyle(
-                                context,
-                                isReadOnly: isReadOnly,
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (formatted.isNotEmpty && !isReadOnly)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => contextData.onChanged(null),
+    final hasExplicitLabel = comp.label.trim().isNotEmpty;
+    final semanticLabel = hasExplicitLabel ? comp.label.trim() : placeholder;
+    final clearActionLabel = hasExplicitLabel
+        ? '${loc.clearLabel} ${comp.label.trim()}'
+        : loc.clearLabel;
+
+    final box = Semantics(
+      container: true,
+      button: true,
+      enabled: !isReadOnly,
+      isRequired: state.isRequired,
+      validationResult: hasError
+          ? SemanticsValidationResult.invalid
+          : SemanticsValidationResult.none,
+      label: semanticLabel,
+      value: formatted.isNotEmpty ? formatted : null,
+      hint:
+          state.errorText ??
+          (formatted.isEmpty && hasExplicitLabel ? placeholder : null),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(theme.inputBorderRadius),
+          onTap: isReadOnly ? null : () => _pickValue(context),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            decoration: BoxDecoration(
+              color: isReadOnly ? inactiveFill : editableFill,
+              borderRadius: BorderRadius.circular(theme.inputBorderRadius),
+              border: Border.all(
+                color: borderColor,
+                width: hasError ? 1.4 : 1.0,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: 8,
+                      padding: theme.contentPadding,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            formatted.isEmpty ? placeholder : formatted,
+                            textDirection: TextDirection.ltr,
+                            style: formatted.isEmpty
+                                ? theme.effectiveHintTextStyle(context)
+                                : theme.effectiveInputTextStyle(
+                                    context,
+                                    isReadOnly: isReadOnly,
+                                  ),
+                          ),
+                        ),
                       ),
+                    ),
+                  ),
+                  if (formatted.isNotEmpty && !isReadOnly)
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: clearActionLabel,
+                      child: Tooltip(
+                        message: clearActionLabel,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => contextData.onChanged(null),
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 8,
+                            ),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 17,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 42,
+                      decoration: BoxDecoration(
+                        color: isReadOnly ? inactiveFill : addonBg,
+                        border: BorderDirectional(
+                          start: BorderSide(color: borderColor),
+                        ),
+                      ),
+                      alignment: Alignment.center,
                       child: Icon(
-                        Icons.close_rounded,
-                        size: 17,
-                        color: scheme.onSurfaceVariant,
+                        comp.type == 'time'
+                            ? Icons.schedule_rounded
+                            : Icons.calendar_today_outlined,
+                        size: 18,
+                        color: isReadOnly ? scheme.onSurfaceVariant : addonFg,
                       ),
                     ),
                   ),
-                Container(
-                  width: 42,
-                  decoration: BoxDecoration(
-                    color: isReadOnly ? inactiveFill : addonBg,
-                    border: BorderDirectional(
-                      start: BorderSide(color: borderColor),
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    comp.type == 'time'
-                        ? Icons.schedule_rounded
-                        : Icons.calendar_today_outlined,
-                    size: 18,
-                    color: isReadOnly ? scheme.onSurfaceVariant : addonFg,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

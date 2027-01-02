@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/semantics.dart' show SemanticsValidationResult;
 import 'package:material_ui/material_ui.dart';
 
 import '../controller/formio_field_state.dart';
@@ -996,87 +997,123 @@ class _FormioSelectTriggerSurface extends StatelessWidget {
       }
     }
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(theme.inputBorderRadius),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: theme.contentPadding,
-          decoration: BoxDecoration(
-            color: isReadOnly ? inactiveFill : editableFill,
-            borderRadius: BorderRadius.circular(theme.inputBorderRadius),
-            border: Border.all(
-              color: borderColor,
-              width: (isOpen || hasError) ? theme.focusedBorderWidth : 1.0,
-            ),
-            boxShadow: focusRing,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: comp.multiple && selectedKeys.isNotEmpty
-                    ? _FormioMultiSelectChips(
-                        options: options,
-                        selectedKeys: selectedKeys,
-                        formTheme: theme,
-                        isReadOnly: isReadOnly,
-                        onRemoveKey: onRemoveChipKey,
-                      )
-                    : Text(
-                        singleDisplay.isEmpty ? placeholder : singleDisplay,
-                        style: singleDisplay.isEmpty
-                            ? theme.effectiveHintTextStyle(context)
-                            : theme.effectiveInputTextStyle(
-                                context,
-                                isReadOnly: isReadOnly,
-                              ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+    final hasExplicitLabel = comp.label.trim().isNotEmpty;
+    final semanticLabel = hasExplicitLabel ? comp.label.trim() : placeholder;
+    final clearActionLabel = hasExplicitLabel
+        ? '${contextData.localizations.clearLabel} ${comp.label.trim()}'
+        : contextData.localizations.clearLabel;
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !isReadOnly,
+      expanded: isOpen,
+      isRequired: contextData.fieldState.isRequired,
+      validationResult: hasError
+          ? SemanticsValidationResult.invalid
+          : SemanticsValidationResult.none,
+      label: semanticLabel,
+      value: !comp.multiple && singleDisplay.isNotEmpty ? singleDisplay : null,
+      hint:
+          contextData.fieldState.errorText ??
+          (!comp.multiple && singleDisplay.isEmpty && hasExplicitLabel
+              ? placeholder
+              : null),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(theme.inputBorderRadius),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: theme.contentPadding,
+            decoration: BoxDecoration(
+              color: isReadOnly ? inactiveFill : editableFill,
+              borderRadius: BorderRadius.circular(theme.inputBorderRadius),
+              border: Border.all(
+                color: borderColor,
+                width: (isOpen || hasError) ? theme.focusedBorderWidth : 1.0,
               ),
-              const SizedBox(width: 6),
-              if (isLoading)
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: useCupertinoSpinner
-                      ? const CupertinoActivityIndicator()
-                      : CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: activePrimary,
+              boxShadow: focusRing,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: comp.multiple && selectedKeys.isNotEmpty
+                      ? _FormioMultiSelectChips(
+                          options: options,
+                          selectedKeys: selectedKeys,
+                          formTheme: theme,
+                          isReadOnly: isReadOnly,
+                          clearLabel: contextData.localizations.clearLabel,
+                          onRemoveKey: onRemoveChipKey,
+                        )
+                      : ExcludeSemantics(
+                          child: Text(
+                            singleDisplay.isEmpty ? placeholder : singleDisplay,
+                            style: singleDisplay.isEmpty
+                                ? theme.effectiveHintTextStyle(context)
+                                : theme.effectiveInputTextStyle(
+                                    context,
+                                    isReadOnly: isReadOnly,
+                                  ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                )
-              else ...<Widget>[
-                if (!isReadOnly && selectedKeys.isNotEmpty)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onClear,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
+                ),
+                const SizedBox(width: 6),
+                if (isLoading)
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: useCupertinoSpinner
+                        ? const CupertinoActivityIndicator()
+                        : CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: activePrimary,
+                          ),
+                  )
+                else ...<Widget>[
+                  if (!isReadOnly && selectedKeys.isNotEmpty)
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: clearActionLabel,
+                      child: Tooltip(
+                        message: clearActionLabel,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onClear,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       ),
+                    ),
+                  ExcludeSemantics(
+                    child: AnimatedRotation(
+                      turns: isOpen ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 160),
                       child: Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: isOpen ? activeFocused : scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                AnimatedRotation(
-                  turns: isOpen ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 160),
-                  child: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 20,
-                    color: isOpen ? activeFocused : scheme.onSurfaceVariant,
-                  ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1090,6 +1127,7 @@ class _FormioMultiSelectChips extends StatelessWidget {
     required this.selectedKeys,
     required this.formTheme,
     required this.isReadOnly,
+    required this.clearLabel,
     required this.onRemoveKey,
   });
 
@@ -1097,6 +1135,7 @@ class _FormioMultiSelectChips extends StatelessWidget {
   final Set<String> selectedKeys;
   final FormioThemeData formTheme;
   final bool isReadOnly;
+  final String clearLabel;
   final ValueChanged<String> onRemoveKey;
 
   @override
@@ -1117,6 +1156,7 @@ class _FormioMultiSelectChips extends StatelessWidget {
                     .trim(),
             primaryColor: primaryColor,
             formTheme: formTheme,
+            clearLabel: clearLabel,
             onRemove: isReadOnly ? null : () => onRemoveKey(key),
           ),
       ],
@@ -1129,12 +1169,14 @@ class _FormioSelectedChipItem extends StatelessWidget {
     required this.label,
     required this.primaryColor,
     required this.formTheme,
+    required this.clearLabel,
     required this.onRemove,
   });
 
   final String label;
   final Color primaryColor;
   final FormioThemeData formTheme;
+  final String clearLabel;
   final VoidCallback? onRemove;
 
   @override
@@ -1170,10 +1212,15 @@ class _FormioSelectedChipItem extends StatelessWidget {
           ),
           if (onRemove != null) ...<Widget>[
             const SizedBox(width: 4),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 14, color: primaryColor),
+            Semantics(
+              container: true,
+              button: true,
+              label: '$clearLabel $label',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onRemove,
+                child: Icon(Icons.close_rounded, size: 14, color: primaryColor),
+              ),
             ),
           ],
         ],
@@ -1650,33 +1697,41 @@ class _FormioDropdownOptionRow extends StatelessWidget {
     final primaryColor = formTheme.resolvePrimaryColor(context);
     final labelText = option.label.trim();
 
-    return InkWell(
-      onTap: option.disabled ? null : onTap,
-      child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-        color: isSelected
-            ? primaryColor.withValues(alpha: 0.12)
-            : Colors.transparent,
-        alignment: AlignmentDirectional.centerStart,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                labelText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: formTheme.effectiveOptionTextStyle(
-                  context,
-                  isSelected: isSelected,
-                  isDisabled: option.disabled,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: isSelected,
+      enabled: !option.disabled,
+      label: labelText,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: option.disabled ? null : onTap,
+        child: Container(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+          color: isSelected
+              ? primaryColor.withValues(alpha: 0.12)
+              : Colors.transparent,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  labelText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: formTheme.effectiveOptionTextStyle(
+                    context,
+                    isSelected: isSelected,
+                    isDisabled: option.disabled,
+                  ),
                 ),
               ),
-            ),
-            if (isSelected) ...<Widget>[
-              const SizedBox(width: 8),
-              Icon(Icons.check_rounded, size: 18, color: primaryColor),
+              if (isSelected) ...<Widget>[
+                const SizedBox(width: 8),
+                Icon(Icons.check_rounded, size: 18, color: primaryColor),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

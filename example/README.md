@@ -19,7 +19,10 @@ flutter run -d chrome --wasm  # WebAssembly build in the browser
 ```
 
 The app starts in English. Use the toolbar to switch language (`EN` / `AR`),
-light / dark theme, and adaptive / Cupertino visual style at runtime.
+light / dark theme, adaptive / Cupertino visual style, and **eager `ARIA` /
+`Semantics` tree mode** (`FormioSemanticsScope`) at runtime — or open the web
+build with **`?a11y=1`** (or `?semantics=true`) to activate the full DOM `ARIA`
+tree from frame zero for screen readers and AI browser agents.
 
 ## What each tab demonstrates
 

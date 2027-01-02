@@ -34,6 +34,22 @@ class ExampleLocalizationsEn extends ExampleLocalizations {
   String get toggleVisualStyleTooltip => 'Toggle Adaptive / Cupertino style';
 
   @override
+  String get toggleSemanticsOnTooltip =>
+      'Eager ARIA / Semantics tree: ON (?a11y=1)';
+
+  @override
+  String get toggleSemanticsOffTooltip =>
+      'Enable eager ARIA / Semantics tree (?a11y=1)';
+
+  @override
+  String get semanticsEnabledToast =>
+      'Eager ARIA / Semantics tree enabled for screen readers & AI browser agents.';
+
+  @override
+  String get semanticsDisabledToast =>
+      'Returned to Flutter default lazy canvas semantics.';
+
+  @override
   String get enterpriseBanner =>
       'Live O(1) reactive form: JSONLogic & logic rules, lazyLoad remote selects, calendar textfields, exact SAR VAT with selectable rounding, DataGrid, files, and signature.';
 

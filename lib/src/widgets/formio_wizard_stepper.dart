@@ -119,6 +119,11 @@ class _FormioWizardHeaderCard extends StatelessWidget {
               minHeight: 6,
               color: primary,
               backgroundColor: primary.withValues(alpha: 0.14),
+              semanticsLabel: loc.formatStepIndicator(
+                activeStep + 1,
+                pages.length,
+              ),
+              semanticsValue: '${(progress * 100).round()}%',
             ),
           ),
           const SizedBox(height: 12),
@@ -180,51 +185,63 @@ class _FormioWizardStepChip extends StatelessWidget {
       overrideExistingFamily: true,
     );
 
+    final semanticStepLabel = label.isNotEmpty
+        ? '$stepNumber. $label'
+        : stepNumber;
+
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 12,
-            vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            color: isCurrent
-                ? primary
-                : (isCompleted
-                      ? primary.withValues(alpha: 0.12)
-                      : scheme.surfaceContainerLow),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (isCompleted)
-                Icon(Icons.check_rounded, size: 15, color: primary)
-              else
-                Text(
-                  stepNumber,
-                  style: baseChipStyle.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: isCurrent ? onPrimary : scheme.onSurfaceVariant,
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isCurrent,
+        enabled: onTap != null,
+        label: semanticStepLabel,
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              color: isCurrent
+                  ? primary
+                  : (isCompleted
+                        ? primary.withValues(alpha: 0.12)
+                        : scheme.surfaceContainerLow),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (isCompleted)
+                  Icon(Icons.check_rounded, size: 15, color: primary)
+                else
+                  Text(
+                    stepNumber,
+                    style: baseChipStyle.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: isCurrent ? onPrimary : scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              if (label.isNotEmpty) ...<Widget>[
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: baseChipStyle.copyWith(
-                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                    color: isCurrent
-                        ? onPrimary
-                        : (isCompleted ? primary : scheme.onSurfaceVariant),
+                if (label.isNotEmpty) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: baseChipStyle.copyWith(
+                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                      color: isCurrent
+                          ? onPrimary
+                          : (isCompleted ? primary : scheme.onSurfaceVariant),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

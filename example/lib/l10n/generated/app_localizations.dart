@@ -146,6 +146,30 @@ abstract class ExampleLocalizations {
   /// **'Toggle Adaptive / Cupertino style'**
   String get toggleVisualStyleTooltip;
 
+  /// No description provided for @toggleSemanticsOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Eager ARIA / Semantics tree: ON (?a11y=1)'**
+  String get toggleSemanticsOnTooltip;
+
+  /// No description provided for @toggleSemanticsOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable eager ARIA / Semantics tree (?a11y=1)'**
+  String get toggleSemanticsOffTooltip;
+
+  /// No description provided for @semanticsEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Eager ARIA / Semantics tree enabled for screen readers & AI browser agents.'**
+  String get semanticsEnabledToast;
+
+  /// No description provided for @semanticsDisabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to Flutter default lazy canvas semantics.'**
+  String get semanticsDisabledToast;
+
   /// No description provided for @enterpriseBanner.
   ///
   /// In en, this message translates to:

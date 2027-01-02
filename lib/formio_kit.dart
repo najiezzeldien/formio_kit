@@ -71,6 +71,7 @@ export 'src/widgets/formio_form.dart';
 export 'src/widgets/formio_layout_component.dart';
 export 'src/widgets/formio_number_component.dart';
 export 'src/widgets/formio_primary_action_button.dart';
+export 'src/widgets/formio_semantics_scope.dart';
 export 'src/widgets/formio_signature_component.dart';
 export 'src/widgets/formio_skeleton.dart';
 export 'src/widgets/formio_submission_viewer.dart';

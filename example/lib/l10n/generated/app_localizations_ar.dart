@@ -34,6 +34,22 @@ class ExampleLocalizationsAr extends ExampleLocalizations {
   String get toggleVisualStyleTooltip => 'تبديل نمط Material / Cupertino';
 
   @override
+  String get toggleSemanticsOnTooltip =>
+      'شجرة الإتاحة الفورية ARIA / Semantics: مفعّلة (?a11y=1)';
+
+  @override
+  String get toggleSemanticsOffTooltip =>
+      'تفعيل شجرة الإتاحة الفورية ARIA / Semantics (?a11y=1)';
+
+  @override
+  String get semanticsEnabledToast =>
+      'تم تفعيل شجرة الإتاحة الفورية (ARIA / Semantics) لقارئات الشاشة ووكلاء المتصفح.';
+
+  @override
+  String get semanticsDisabledToast =>
+      'تمت العودة لوضع الإتاحة الكسول الافتراضي في Flutter.';
+
+  @override
   String get enterpriseBanner =>
       'نموذج تفاعلي بسرعة O(1): شروط JSONLogic وقواعد logic، قوائم كسولة مترابطة (lazyLoad + filter)، تقويم مدمج، حسابات FormioDecimal بسياسة تقريب قابلة للاختيار، جدول DataGrid، مرفقات، وتوقيع.';
 

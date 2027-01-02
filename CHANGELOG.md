@@ -2,6 +2,14 @@
 
 All notable changes to `formio_kit` are documented in this file.
 
+## 1.3.1
+
+### Accessibility (`ARIA` / `VoiceOver` / `TalkBack`), AI browser-agent readiness & zero-leak `FormioSemanticsScope`
+
+* **Scoped eager semantics lifecycle (`FormioSemanticsScope` & `eagerSemantics`):** added `FormioSemanticsScope` (with pure-Dart `FormioSemanticsScope.isRequestedByUri([Uri? uri])` supporting both query parameters `?a11y=1` / `?semantics=true` and hash-fragment queries `/#/?a11y=1` across all 6 platforms) plus `eagerSemantics: true/false` on `FormioForm`, `FormioForm.sliver`, and `FormioSubmissionViewer`. When `false` (default), zero handles or wrapper elements are allocated; when `true`, an active `SemanticsHandle` exposes the full DOM `ARIA` tree from frame zero on Flutter Web / WebAssembly (`Skwasm` & `CanvasKit`) without clicking `<flt-semantics-placeholder>`, and disposes deterministically on toggle-off or unmount.
+* **Comprehensive widget `ARIA` & screen-reader semantics:** added deterministic `formio_field_<key>` semantic identifiers, `aria-live` (`liveRegion`) error announcements, and required-asterisk suppression in `FormioFieldChrome`; explicit `label`, `isRequired` (`aria-required`), `SemanticsValidationResult.invalid` (`aria-invalid`), and error `hint` wiring on `FormioTextComponent` and `FormioNumberComponent`; `expanded` (`aria-expanded`), `selected`, `value`, and distinct localized clear (`×`) action nodes on `FormioChoiceComponent` and `FormioDateTimeComponent`; step selection (`selected`) and progress percentage semantics on `FormioWizardStepper`; and localized attachment action semantics on `FormioFileComponent` (`FormioLocalizations.removeAttachmentTooltip`).
+* **Interactive Studio `?a11y=1` & live `AppBar` toggle:** added frame-zero `?a11y=1` boot detection and a live `ARIA` / `Semantics` `AppBar` toggle (adapting cleanly down to `280dp` foldable cover viewports) to the WebAssembly showcase Studio.
+
 ## 1.3.0
 
 ### Selectable legal rounding policy & full ISO 4217 currency support

@@ -173,42 +173,49 @@ class _FormioFileDropzoneTrigger extends StatelessWidget {
     final accent = theme.resolveDropzoneAccentColor(context);
     final radius = BorderRadius.circular(theme.inputBorderRadius);
 
-    return Opacity(
-      opacity: onTap == null ? 0.55 : 1.0,
-      child: Material(
-        color: theme.resolveDropzoneBackgroundColor(context),
-        borderRadius: radius,
-        child: InkWell(
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: onTap == null ? 0.55 : 1.0,
+        child: Material(
+          color: theme.resolveDropzoneBackgroundColor(context),
           borderRadius: radius,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 16,
-              vertical: 15,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: theme.resolveDropzoneBorderColor(context),
-                width: 1.3,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 16,
+                vertical: 15,
               ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(Icons.cloud_upload_outlined, size: 20, color: accent),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: theme.effectiveButtonTextStyle(
-                      context,
-                      foregroundColor: accent,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: theme.resolveDropzoneBorderColor(context),
+                  width: 1.3,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(Icons.cloud_upload_outlined, size: 20, color: accent),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: theme.effectiveButtonTextStyle(
+                        context,
+                        foregroundColor: accent,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -330,6 +337,7 @@ class _FormioAttachedFileTile extends StatelessWidget {
                 if (!contextData.isReadOnly)
                   IconButton(
                     visualDensity: VisualDensity.compact,
+                    tooltip: contextData.localizations.removeAttachmentTooltip,
                     onPressed: onDelete,
                     icon: Icon(
                       Icons.delete_outline_rounded,

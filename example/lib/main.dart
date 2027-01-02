@@ -23,7 +23,14 @@ void main() {
 /// hydration, and zero-latency submission viewing.
 class FormioShowcaseApp extends StatefulWidget {
   /// Creates the `formio_kit` showcase studio application.
-  const FormioShowcaseApp({super.key});
+  ///
+  /// When [initialUri] (or [Uri.base] in browsers) carries `?a11y=1` or
+  /// `?semantics=true`, [FormioSemanticsScope] eagerly activates the DOM `ARIA`
+  /// semantics tree from frame zero for screen readers and AI browser agents.
+  const FormioShowcaseApp({this.initialUri, super.key});
+
+  /// Optional URI override used to test `?a11y=1` boot activation.
+  final Uri? initialUri;
 
   @override
   State<FormioShowcaseApp> createState() => _FormioShowcaseAppState();
@@ -33,6 +40,19 @@ class _FormioShowcaseAppState extends State<FormioShowcaseApp> {
   Locale _locale = const Locale('en');
   ThemeMode _themeMode = ThemeMode.light;
   FormioVisualStyle _visualStyle = FormioVisualStyle.adaptive;
+  late bool _eagerSemantics;
+
+  @override
+  void initState() {
+    super.initState();
+    _eagerSemantics = FormioSemanticsScope.isRequestedByUri(widget.initialUri);
+  }
+
+  void _toggleEagerSemantics() {
+    setState(() {
+      _eagerSemantics = !_eagerSemantics;
+    });
+  }
 
   void _toggleLocale() {
     setState(() {
@@ -90,13 +110,18 @@ class _FormioShowcaseAppState extends State<FormioShowcaseApp> {
         colorSchemeSeed: seedColor,
         brightness: Brightness.dark,
       ),
-      home: _StudioHomeScreen(
-        locale: _locale,
-        themeMode: _themeMode,
-        visualStyle: _visualStyle,
-        onToggleLocale: _toggleLocale,
-        onToggleThemeMode: _toggleThemeMode,
-        onToggleVisualStyle: _toggleVisualStyle,
+      home: FormioSemanticsScope(
+        enabled: _eagerSemantics,
+        child: _StudioHomeScreen(
+          locale: _locale,
+          themeMode: _themeMode,
+          visualStyle: _visualStyle,
+          eagerSemantics: _eagerSemantics,
+          onToggleLocale: _toggleLocale,
+          onToggleThemeMode: _toggleThemeMode,
+          onToggleVisualStyle: _toggleVisualStyle,
+          onToggleEagerSemantics: _toggleEagerSemantics,
+        ),
       ),
     );
   }
@@ -107,17 +132,21 @@ class _StudioHomeScreen extends StatefulWidget {
     required this.locale,
     required this.themeMode,
     required this.visualStyle,
+    required this.eagerSemantics,
     required this.onToggleLocale,
     required this.onToggleThemeMode,
     required this.onToggleVisualStyle,
+    required this.onToggleEagerSemantics,
   });
 
   final Locale locale;
   final ThemeMode themeMode;
   final FormioVisualStyle visualStyle;
+  final bool eagerSemantics;
   final VoidCallback onToggleLocale;
   final VoidCallback onToggleThemeMode;
   final VoidCallback onToggleVisualStyle;
+  final VoidCallback onToggleEagerSemantics;
 
   @override
   State<_StudioHomeScreen> createState() => _StudioHomeScreenState();
@@ -511,6 +540,46 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
               },
             ),
             IconButton(
+              visualDensity: MediaQuery.sizeOf(context).width < 380
+                  ? VisualDensity.compact
+                  : null,
+              tooltip: widget.eagerSemantics
+                  ? loc.toggleSemanticsOnTooltip
+                  : loc.toggleSemanticsOffTooltip,
+              isSelected: widget.eagerSemantics,
+              style: widget.eagerSemantics
+                  ? IconButton.styleFrom(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onPrimaryContainer,
+                    )
+                  : null,
+              onPressed: () {
+                final enabling = !widget.eagerSemantics;
+                widget.onToggleEagerSemantics();
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      duration: const Duration(milliseconds: 2200),
+                      behavior: SnackBarBehavior.floating,
+                      content: Text(
+                        enabling
+                            ? loc.semanticsEnabledToast
+                            : loc.semanticsDisabledToast,
+                      ),
+                    ),
+                  );
+              },
+              icon: const Icon(Icons.accessibility_new_rounded),
+            ),
+            IconButton(
+              visualDensity: MediaQuery.sizeOf(context).width < 380
+                  ? VisualDensity.compact
+                  : null,
               tooltip: loc.toggleVisualStyleTooltip,
               onPressed: widget.onToggleVisualStyle,
               icon: Icon(
@@ -520,6 +589,9 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
               ),
             ),
             IconButton(
+              visualDensity: MediaQuery.sizeOf(context).width < 380
+                  ? VisualDensity.compact
+                  : null,
               tooltip: loc.toggleThemeTooltip,
               onPressed: widget.onToggleThemeMode,
               icon: Icon(
@@ -529,8 +601,18 @@ class _StudioHomeScreenState extends State<_StudioHomeScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
+              padding: EdgeInsetsDirectional.only(
+                end: MediaQuery.sizeOf(context).width < 380 ? 2 : 8,
+              ),
               child: TextButton.icon(
+                style: MediaQuery.sizeOf(context).width < 380
+                    ? TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 6,
+                        ),
+                      )
+                    : null,
                 onPressed: widget.onToggleLocale,
                 icon: const Icon(Icons.translate_rounded, size: 18),
                 label: Text(

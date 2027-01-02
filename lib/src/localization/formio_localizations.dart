@@ -43,6 +43,7 @@ class FormioLocalizations {
     required this.maxValueTemplate,
     required this.stepIndicatorTemplate,
     this.doneLabel = 'Done',
+    this.removeAttachmentTooltip = 'Remove attachment',
   });
 
   /// Built-in English (`en`) localization bundle.
@@ -79,6 +80,7 @@ class FormioLocalizations {
     maxValueTemplate: '{field} must not exceed {limit}.',
     stepIndicatorTemplate: 'Step {current} of {total}',
     doneLabel: 'Done',
+    removeAttachmentTooltip: 'Remove attachment',
   );
 
   /// Built-in Arabic (`ar`) localization bundle.
@@ -115,6 +117,7 @@ class FormioLocalizations {
     maxValueTemplate: 'يجب ألا تتجاوز قيمة {field} حد {limit}.',
     stepIndicatorTemplate: 'الخطوة {current} من {total}',
     doneLabel: 'تم',
+    removeAttachmentTooltip: 'حذف المرفق',
   );
 
   /// Resolves the active [FormioLocalizations] for [context], falling back to
@@ -187,6 +190,9 @@ class FormioLocalizations {
 
   /// Accessibility tooltip for removing a row from a repeating grid.
   final String removeRowTooltip;
+
+  /// Accessibility tooltip for removing an uploaded file attachment.
+  final String removeAttachmentTooltip;
 
   /// Positive boolean display text.
   final String yesLabel;
